@@ -18,6 +18,7 @@ import { buildProxyResponse, buildStreamingProxyResponse, forwardedHeaders, prox
 import { createVerificationFlow, hash, type VerificationFlow } from "./verification.js";
 import { prisma } from "../../prisma.js";
 import { initializePrisma } from "../../prisma.js";
+import { verifySecret } from "../../auth.js";
 
 export const Config = createConfigSchema(
   {
@@ -196,7 +197,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
 
       const validation = await visitorValidation(url.hostname, clientIp, userAgent);
       const verificationResponse = await this.verification.enforce(event, url, clientIp, userAgent, validation.strategy, validation.ipValidated, validation.creatorIp);
-      if (verificationResponse) return verificationFailureResponse(event.req.method, verificationResponse);
+      if (verificationResponse) return verificationFailureResponse(event.req, verificationResponse);
 
       const requestObs = obs.startSpan("bt.web.request", {
         "http.request.method": event.req.method,
@@ -505,7 +506,7 @@ async function visitorValidation(hostname: string, clientIp: string, userAgent: 
     tunnelId: tunnel?.id,
     strategy: tunnel?.validation,
     ipValidated: !!tunnel?.validations.length,
-    creatorIp: tunnel?.session.ipHash === hash(clientIp)
+    creatorIp: !!tunnel?.session.ipHash && verifySecret(clientIp, tunnel.session.ipHash)
   };
 }
 

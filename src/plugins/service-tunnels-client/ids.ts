@@ -1,11 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 export function randomPrefix(): string {
   return randomBytes(4).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6).padEnd(6, "0");
-}
-
-export function hashValue(value: string): string {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 export function normalizeHostPart(value: string): string {

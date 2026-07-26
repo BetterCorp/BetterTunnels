@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { H3, toNodeHandler } from "h3";
 import { WebSocketServer, type WebSocket } from "ws";
 import { TunnelCreateSchema, ClientFrameSchema, AuthStartRequestSchema, AuthStartResponseSchema, AuthStatusResponseSchema } from "./schemas.js";
-import { buildTunnelSubdomain, hashValue, randomPrefix } from "./ids.js";
+import { buildTunnelSubdomain, randomPrefix } from "./ids.js";
 import { prisma } from "../../prisma.js";
 import { initializePrisma } from "../../prisma.js";
 import {
@@ -489,11 +489,11 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         id: input.sessionId,
         accountId: authContext?.accountId,
         userAgent: Array.isArray(userAgent) ? userAgent.join(" ") : userAgent,
-        ipHash: hashValue(clientIp),
+        ipHash: hashSecret(clientIp),
         expiresAt
       },
       update: {
-        ipHash: hashValue(clientIp),
+        ipHash: hashSecret(clientIp),
         userAgent: Array.isArray(userAgent) ? userAgent.join(" ") : userAgent,
         expiresAt
       }

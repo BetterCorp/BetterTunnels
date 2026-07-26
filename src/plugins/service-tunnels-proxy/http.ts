@@ -63,15 +63,17 @@ export function buildStreamingProxyResponse(body: ReadableStream<Uint8Array>, st
   return new Response(NULL_BODY_STATUSES.has(safeStatus) ? null : body, { status: safeStatus, headers });
 }
 
-export function verificationFailureResponse(method: string, response: Response): Response {
+export function verificationFailureResponse(request: Request, response: Response): Response {
+  const requestedHeaders = request.headers.get("access-control-request-headers")?.trim();
+  const requestedMethod = request.headers.get("access-control-request-method")?.trim();
   const headers = {
     "access-control-allow-origin": "*",
-    "access-control-allow-methods": "*",
-    "access-control-allow-headers": "*",
+    "access-control-allow-methods": requestedMethod || "*",
+    "access-control-allow-headers": requestedHeaders || "*",
     "access-control-max-age": "0",
     "cache-control": "no-store"
   };
-  if (method !== "OPTIONS") {
+  if (request.method !== "OPTIONS") {
     for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
     return response;
   }

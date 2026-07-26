@@ -4,7 +4,7 @@ import { buildSubdomain, buildTunnelSubdomain, normalizeHostPart } from "../src/
 import { tunnelStatusAfterDisconnect } from "../src/plugins/service-tunnels-client/registry.js";
 import { TunnelCreateSchema } from "../src/plugins/service-tunnels-client/schemas.js";
 import { buildStreamingProxyResponse, tunnelUnavailable, verificationFailureResponse } from "../src/plugins/service-tunnels-proxy/http.js";
-import { normalizeIpRange } from "../src/auth.js";
+import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
 import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_theme.bootstrap1/GET.js";
@@ -35,6 +35,12 @@ test("normalizes auth token IP ranges", () => {
     cidr: "2001:0db8:abcd:0012:0000:0000:0000:0000/64"
   });
   assert.equal(normalizeIpRange("unknown"), undefined);
+});
+
+test("matches tunnel creators using the stored session hash", () => {
+  const storedHash = hashSecret("169.255.37.21");
+  assert.equal(verifySecret("169.255.37.21", storedHash), true);
+  assert.equal(verifySecret("169.255.37.22", storedHash), false);
 });
 
 test("classifies tunnel disconnects at expiry", () => {
@@ -107,12 +113,41 @@ test("gates Turnstile submission and accepts recorded IP validation", async () =
   assert.doesNotMatch(html, /id="turnstile"/);
   assert.match(html, /window\.innerWidth<400\?"compact":"flexible"/);
   assert.match(html, /"expired-callback":turnstileReset/);
+  assert.match(html, /"error-callback":turnstileError/);
+  assert.match(html, /document\.getElementById\("turnstile-widget"\)\.hidden=true/);
+  assert.match(html, /document\.getElementById\("continue"\)\.hidden=true/);
+  assert.match(html, /document\.getElementById\("retry-verification"\)\.hidden=false/);
+  assert.match(html, /id="retry-verification" type="button" hidden onclick="window\.location\.reload\(\)">Re-verify/);
   assert.match(html, /action="https:\/\/verify\.tunnels\.example\.test\/\?return=/);
   assert.doesNotMatch(html, /window\.top\.location\.href/);
   assert.equal(page.headers.get("cache-control"), "no-store");
   assert.equal(page.headers.get("access-control-allow-origin"), "*");
   assert.equal(page.headers.get("content-security-policy"), "frame-ancestors 'none'");
   assert.equal(page.headers.get("x-frame-options"), "DENY");
+
+  const crossOriginPost = await flow.handleVerificationHost(
+    { req: new Request(verifyUrl, {
+      method: "POST",
+      headers: { origin: "https://evil.example.test" },
+      body: new URLSearchParams({ return: target.toString() })
+    }) } as never,
+    verifyUrl,
+    "203.0.113.42",
+    "Test Browser"
+  );
+  assert.equal(crossOriginPost.status, 403);
+
+  const invalidContentPost = await flow.handleVerificationHost(
+    { req: new Request(verifyUrl, {
+      method: "POST",
+      headers: { origin: "https://verify.tunnels.example.test", "content-type": "application/json" },
+      body: "{}"
+    }) } as never,
+    verifyUrl,
+    "203.0.113.42",
+    "Test Browser"
+  );
+  assert.equal(invalidContentPost.status, 403);
 
   const event = { req: new Request(target) } as never;
   assert.equal(await flow.enforce(event, target, "203.0.113.42", "Test Browser", "cookie", false, true), undefined);
@@ -180,15 +215,21 @@ test("gates Turnstile submission and accepts recorded IP validation", async () =
   );
   assert.doesNotMatch(cookieRedirect?.headers.get("location") ?? "", /embed_origin/);
 
-  const preflight = verificationFailureResponse("OPTIONS", embeddedRedirect!);
+  const preflight = verificationFailureResponse(new Request(target, {
+    method: "OPTIONS",
+    headers: {
+      "access-control-request-method": "GET",
+      "access-control-request-headers": "hx-request-type, content-type"
+    }
+  }), embeddedRedirect!);
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
-  assert.equal(preflight.headers.get("access-control-allow-methods"), "*");
-  assert.equal(preflight.headers.get("access-control-allow-headers"), "*");
+  assert.equal(preflight.headers.get("access-control-allow-methods"), "GET");
+  assert.equal(preflight.headers.get("access-control-allow-headers"), "hx-request-type, content-type");
   assert.equal(preflight.headers.get("access-control-max-age"), "0");
   assert.equal(preflight.headers.get("cache-control"), "no-store");
   assert.equal(preflight.headers.get("location"), null);
-  const guardedRedirect = verificationFailureResponse("GET", embeddedRedirect!);
+  const guardedRedirect = verificationFailureResponse(new Request(target), embeddedRedirect!);
   assert.equal(guardedRedirect, embeddedRedirect);
   assert.equal(guardedRedirect.status, 302);
   assert.equal(guardedRedirect.headers.get("access-control-allow-origin"), "*");

@@ -39,8 +39,16 @@ export class VerificationFlow {
     return hostname === this.config.verificationHost;
   }
 
+  private validVerificationPost(request: Request): boolean {
+    const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    return request.headers.get("origin") === `https://${this.config.verificationHost}`
+      && (contentType === "application/x-www-form-urlencoded" || contentType === "multipart/form-data");
+  }
+
   async handleVerificationHost(event: H3Event, url: URL, clientIp: string, userAgent: string): Promise<Response> {
-    const form = event.req.method === "POST" ? await event.req.formData() : undefined;
+    const isPost = event.req.method === "POST";
+    if (isPost && !this.validVerificationPost(event.req)) return invalidResponse("Invalid verification request.\n", 403);
+    const form = isPost ? await event.req.formData() : undefined;
     const returnTo = form ? String(form.get("return") ?? "") : url.searchParams.get("return") ?? "";
     if (!this.isAllowedReturn(returnTo)) return invalidResponse("Invalid return URL.\n");
 
@@ -259,9 +267,14 @@ export class VerificationFlow {
 <script>
 function turnstileDone(){document.getElementById("continue").disabled=false}
 function turnstileReset(){document.getElementById("continue").disabled=true}
+function turnstileError(){
+  document.getElementById("turnstile-widget").hidden=true;
+  document.getElementById("continue").hidden=true;
+  document.getElementById("retry-verification").hidden=false;
+}
 function turnstileReady(){
   const widget=document.getElementById("turnstile-widget");
-  window.turnstile.render(widget,{sitekey:widget.dataset.sitekey,size:window.innerWidth<400?"compact":"flexible",callback:turnstileDone,"expired-callback":turnstileReset,"error-callback":turnstileReset});
+  window.turnstile.render(widget,{sitekey:widget.dataset.sitekey,size:window.innerWidth<400?"compact":"flexible",callback:turnstileDone,"expired-callback":turnstileReset,"error-callback":turnstileError});
 }
 </script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=turnstileReady&render=explicit" async defer></script>`
@@ -285,6 +298,7 @@ function turnstileReady(){
     .notice { border: 1px solid var(--danger); background: rgba(255,52,76,.12); padding: 16px; border-radius: 8px; margin-top: 22px; font-weight: 800; }
     form { margin-top: 24px; display: grid; gap: 18px; }
     #turnstile-widget { justify-self: center; max-width: 100%; }
+    [hidden] { display: none !important; }
     button { width: 100%; min-width: 0; height: 50px; border: 0; border-radius: 8px; background: var(--danger); color: white; font-weight: 900; font-size: 15px; cursor: pointer; }
     button:hover { background: #e6273d; }
     button:disabled { opacity: .5; cursor: not-allowed; }
@@ -304,6 +318,7 @@ function turnstileReady(){
       <input type="hidden" name="return" value="${escapedReturn}">
       ${widget}
       <button id="continue" type="submit"${this.config.turnstileSiteKey ? " disabled" : ""}>I expected this tunnel</button>
+      ${this.config.turnstileSiteKey ? `<button id="retry-verification" type="button" hidden onclick="window.location.reload()">Re-verify</button>` : ""}
     </form>
     <small>Continuing verifies this browser and IP for a short time.</small>
   </main>
@@ -326,8 +341,8 @@ function redirect(location: string, cookie?: string): Response {
   return new Response(null, { status: 302, headers });
 }
 
-function invalidResponse(message: string): Response {
-  return new Response(message, { status: 400, headers: { "cache-control": "no-store" } });
+function invalidResponse(message: string, status = 400): Response {
+  return new Response(message, { status, headers: { "cache-control": "no-store" } });
 }
 
 function embeddedOrigin(raw: string | null, verificationHost: string): string | undefined {
