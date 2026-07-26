@@ -17,7 +17,7 @@ test("normalizes tunnel hostnames", () => {
 });
 
 test("reconstructs public URLs from the trusted ingress", () => {
-  const event = {
+  const forwardedEvent = {
     req: new Request("http://app:8080/path?value=1", {
       headers: {
         "x-forwarded-host": "demo.tunnels.example.test",
@@ -25,7 +25,26 @@ test("reconstructs public URLs from the trusted ingress", () => {
       }
     })
   } as never;
-  assert.equal(publicRequestUrl(event).toString(), "https://demo.tunnels.example.test/path?value=1");
+  assert.equal(
+    publicRequestUrl(forwardedEvent, "tunnels.example.test").toString(),
+    "https://demo.tunnels.example.test/path?value=1"
+  );
+
+  const productionEvent = {
+    req: new Request("http://demo.tunnels.example.test/path?value=1")
+  } as never;
+  assert.equal(
+    publicRequestUrl(productionEvent, "tunnels.example.test").toString(),
+    "https://demo.tunnels.example.test/path?value=1"
+  );
+
+  const internalEvent = {
+    req: new Request("http://app:8080/path?value=1")
+  } as never;
+  assert.equal(
+    publicRequestUrl(internalEvent, "tunnels.example.test").toString(),
+    "http://app:8080/path?value=1"
+  );
 
   const caddyfile = readFileSync(new URL("../Caddyfile", import.meta.url), "utf8");
   assert.doesNotMatch(caddyfile, /X-Forwarded-Proto \{scheme\}/);

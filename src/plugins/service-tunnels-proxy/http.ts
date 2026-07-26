@@ -11,8 +11,12 @@ const HOP_BY_HOP = new Set([
   "upgrade"
 ]);
 
-export function publicRequestUrl(event: H3Event): URL {
-  return getRequestURL(event, { xForwardedHost: true });
+export function publicRequestUrl(event: H3Event, publicDomain: string): URL {
+  const url = getRequestURL(event, { xForwardedHost: true });
+  const hostname = url.hostname.toLowerCase();
+  const domain = publicDomain.toLowerCase();
+  if (hostname === domain || hostname.endsWith(`.${domain}`)) url.protocol = "https:";
+  return url;
 }
 
 export function forwardedHeaders(headers: Headers, hostname: string): Record<string, string> {

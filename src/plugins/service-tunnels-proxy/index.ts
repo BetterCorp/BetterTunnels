@@ -187,7 +187,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     });
 
     this.app.use("/**", async (event) => {
-      const url = publicRequestUrl(event);
+      const url = publicRequestUrl(event, this.config.domain);
       const clientIp = proxyClientIp(event.req.headers) ?? "unknown";
       const userAgent = event.req.headers.get("user-agent") ?? "";
 
