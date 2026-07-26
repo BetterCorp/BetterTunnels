@@ -11,10 +11,10 @@ import {
 import * as av from "anyvali";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
-import { H3, getRequestURL, toNodeHandler } from "h3";
+import { H3, toNodeHandler } from "h3";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import TunnelClientApiClient from "../../.bsb/clients/service-tunnels-client.js";
-import { buildProxyResponse, buildStreamingProxyResponse, forwardedHeaders, proxyClientIp, tunnelUnavailable, verificationFailureResponse } from "./http.js";
+import { buildProxyResponse, buildStreamingProxyResponse, forwardedHeaders, proxyClientIp, publicRequestUrl, tunnelUnavailable, verificationFailureResponse } from "./http.js";
 import { createVerificationFlow, hash, type VerificationFlow } from "./verification.js";
 import { prisma } from "../../prisma.js";
 import { initializePrisma } from "../../prisma.js";
@@ -187,7 +187,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     });
 
     this.app.use("/**", async (event) => {
-      const url = getRequestURL(event);
+      const url = publicRequestUrl(event);
       const clientIp = proxyClientIp(event.req.headers) ?? "unknown";
       const userAgent = event.req.headers.get("user-agent") ?? "";
 

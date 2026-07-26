@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildSubdomain, buildTunnelSubdomain, normalizeHostPart } from "../src/plugins/service-tunnels-client/ids.js";
 import { tunnelStatusAfterDisconnect } from "../src/plugins/service-tunnels-client/registry.js";
 import { TunnelCreateSchema } from "../src/plugins/service-tunnels-client/schemas.js";
-import { buildStreamingProxyResponse, tunnelUnavailable, verificationFailureResponse } from "../src/plugins/service-tunnels-proxy/http.js";
+import { buildStreamingProxyResponse, publicRequestUrl, tunnelUnavailable, verificationFailureResponse } from "../src/plugins/service-tunnels-proxy/http.js";
 import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
@@ -13,6 +14,22 @@ test("normalizes tunnel hostnames", () => {
   assert.equal(normalizeHostPart("127.0.0.1"), "127-0-0-1");
   assert.equal(buildSubdomain("abc123", 3300, "127.0.0.1"), "abc123-port3300-127-0-0-1");
   assert.equal(buildTunnelSubdomain("abc123", 3300, "203.0.113.9"), "abc123-port3300-203-0-113-9");
+});
+
+test("reconstructs public URLs from the trusted ingress", () => {
+  const event = {
+    req: new Request("http://app:8080/path?value=1", {
+      headers: {
+        "x-forwarded-host": "demo.tunnels.example.test",
+        "x-forwarded-proto": "https"
+      }
+    })
+  } as never;
+  assert.equal(publicRequestUrl(event).toString(), "https://demo.tunnels.example.test/path?value=1");
+
+  const caddyfile = readFileSync(new URL("../Caddyfile", import.meta.url), "utf8");
+  assert.doesNotMatch(caddyfile, /X-Forwarded-Proto \{scheme\}/);
+  assert.equal(caddyfile.match(/header_up X-Forwarded-Proto https/g)?.length, 4);
 });
 
 test("validates tunnel creation input with AnyVali", () => {

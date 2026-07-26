@@ -1,3 +1,5 @@
+import { getRequestURL, type H3Event } from "h3";
+
 const HOP_BY_HOP = new Set([
   "connection",
   "keep-alive",
@@ -8,6 +10,10 @@ const HOP_BY_HOP = new Set([
   "transfer-encoding",
   "upgrade"
 ]);
+
+export function publicRequestUrl(event: H3Event): URL {
+  return getRequestURL(event, { xForwardedHost: true });
+}
 
 export function forwardedHeaders(headers: Headers, hostname: string): Record<string, string> {
   const out: Record<string, string> = {};
