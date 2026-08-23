@@ -98,6 +98,7 @@ type frame struct {
 	PublicSocketID       string            `json:"publicSocketId,omitempty"`
 	FrameType            string            `json:"frameType,omitempty"`
 	Path                 string            `json:"path,omitempty"`
+	Protocol             string            `json:"protocol,omitempty"`
 	PublicURL            string            `json:"publicUrl,omitempty"`
 	ExpiresAt            string            `json:"expiresAt,omitempty"`
 	ServerVersion        string            `json:"serverVersion,omitempty"`
@@ -727,8 +728,7 @@ func localRequest(ctx context.Context, host string, port int, method, path strin
 func handleOriginWS(ctx context.Context, writer *wsWriter, mu *sync.Mutex, sockets map[string]*websocket.Conn, config tunnelConfig, f frame) {
 	socketID := f.PublicSocketID
 	if f.FrameType == "event" && f.Message == "open" {
-		u := fmt.Sprintf("ws://%s:%d%s", config.Host, config.Port, defaultPath(f.Path))
-		origin, _, err := websocket.Dial(ctx, u, nil)
+		origin, err := dialOriginWS(ctx, config, f)
 		if err != nil {
 			_ = writer.send(ctx, frame{Type: "ws.fromOrigin", PublicServerID: f.PublicServerID, PublicSocketID: socketID, FrameType: "event", Message: "close"})
 			return
@@ -770,6 +770,15 @@ func handleOriginWS(ctx context.Context, writer *wsWriter, mu *sync.Mutex, socke
 	if f.FrameType == "event" && f.Message == "close" {
 		_ = origin.Close(websocket.StatusNormalClosure, "")
 	}
+}
+
+func dialOriginWS(ctx context.Context, config tunnelConfig, f frame) (*websocket.Conn, error) {
+	options := &websocket.DialOptions{}
+	if f.Protocol != "" {
+		options.Subprotocols = []string{f.Protocol}
+	}
+	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://%s:%d%s", config.Host, config.Port, defaultPath(f.Path)), options)
+	return conn, err
 }
 
 // parsePortFlag reads a leading --port <n> or --port=<n> from args.

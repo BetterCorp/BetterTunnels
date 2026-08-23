@@ -436,6 +436,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       publicSocketId,
       hostname: url.hostname,
       path: `${url.pathname}${url.search}`,
+      protocol: ws.protocol || undefined,
       frameType: "event",
       event: "open"
     });

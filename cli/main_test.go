@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 func TestLocalRequestStreamsBeforeOriginCompletes(t *testing.T) {
@@ -73,6 +75,46 @@ func TestLocalRequestStreamsBeforeOriginCompletes(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestViteHMRWebSocketProtocol(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Sec-WebSocket-Protocol"); got != "vite-hmr" {
+			t.Errorf("Sec-WebSocket-Protocol = %q, want vite-hmr", got)
+		}
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"vite-hmr"}})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close(websocket.StatusNormalClosure, "")
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	parsed, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, portValue, err := net.SplitHostPort(parsed.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	conn, err := dialOriginWS(t.Context(), tunnelConfig{Host: host, Port: port}, frame{Path: "/", Protocol: "vite-hmr"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := conn.Subprotocol(); got != "vite-hmr" {
+		t.Errorf("negotiated protocol = %q, want vite-hmr", got)
+	}
+	_ = conn.Close(websocket.StatusNormalClosure, "")
 }
 
 func TestUpOptionsSelectPrefixAndProcesses(t *testing.T) {

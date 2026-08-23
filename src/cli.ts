@@ -168,7 +168,7 @@ async function startTunnel(config: { host: string; port: number; prefix?: string
       if (frame.type === "ws.toOrigin" && frame.publicServerId && frame.publicSocketId && frame.frameType) {
         const socketId = frame.publicSocketId;
         if (frame.frameType === "event" && frame.message === "open") {
-          const origin = new WebSocket(`ws://${config.host}:${config.port}${frame.path ?? "/"}`);
+          const origin = new WebSocket(`ws://${config.host}:${config.port}${frame.path ?? "/"}`, frame.protocol || undefined);
           originSockets.set(socketId, origin);
           origin.on("open", () => ws.send(JSON.stringify({
             type: "ws.fromOrigin",

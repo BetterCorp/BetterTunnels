@@ -26,6 +26,7 @@ export const ClientFrameSchema = av.object({
   publicSocketId: av.optional(av.string()),
   frameType: av.optional(av.string()),
   path: av.optional(av.string()),
+  protocol: av.optional(av.string()),
   webStartedAt: av.optional(av.number()),
   clientApiRoundtripMs: av.optional(av.number()),
   cliOverheadMs: av.optional(av.number()),

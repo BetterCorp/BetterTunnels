@@ -60,6 +60,7 @@ export const EventSchemas = createEventSchemas({
         publicSocketId: bsb.string({ description: "Web service local websocket id" }),
         hostname: bsb.string({ description: "Public tunnel hostname" }),
         path: bsb.string({ description: "Websocket path and query" }),
+        protocol: optional(bsb.string({ description: "Negotiated websocket subprotocol" })),
         frameType: bsb.string({ description: "msg, ack, or event" }),
         event: optional(bsb.string({ description: "open or close" })),
         body: optional(bsb.string({ description: "Base64 websocket payload" }))
@@ -220,6 +221,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         publicServerId: input.publicServerId,
         publicSocketId: input.publicSocketId,
         path: input.path,
+        protocol: input.protocol,
         frameType: input.frameType,
         message: input.event,
         body: input.body
