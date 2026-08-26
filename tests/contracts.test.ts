@@ -9,7 +9,7 @@ import { buildStreamingProxyResponse, publicRequestUrl, tunnelUnavailable, verif
 import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
-import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_renderer.bootstrap1/GET.js";
+import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_renderer.bootstrap5/GET.js";
 
 test("normalizes tunnel hostnames", () => {
   assert.equal(normalizeHostPart("127.0.0.1"), "127-0-0-1");
@@ -284,15 +284,16 @@ test("gates Turnstile submission and accepts recorded IP validation", async () =
   assert.equal(guardedRedirect.headers.get("location"), embeddedUrl.toString());
 });
 
-test("registers the dashboard as a native SSE view", () => {
+test("registers the dashboard with a Bootstrap 5 live fragment", () => {
   const route = registry.routes.find((candidate) => candidate.viewId === "better-tunnels.dashboard");
-  assert.ok(route?.sse);
-  assert.equal(typeof route.sse.handler, "function");
+  assert.equal(route?.sse, undefined);
+  assert.ok(route?.renderers.bootstrap5);
+  assert.equal(route?.renderers.bootstrap1, undefined);
 
-  const fragment = route.renderers.bootstrap1?.fragments.find(
+  const fragment = route.renderers.bootstrap5?.fragments.find(
     (candidate) => candidate.rendererId === "body.live"
   );
-  assert.equal(typeof fragment?.sseRender, "function");
+  assert.equal(typeof fragment?.render, "function");
 
   const html = String(renderDashboard({
     activeTunnels: 1,
@@ -310,9 +311,11 @@ test("registers the dashboard as a native SSE view", () => {
       bytesIn: 3,
       bytesOut: 4
     }]
-  }));
-  assert.match(html, /hx-ext="sse"/);
-  assert.match(html, /\/dashboard\/__sse\?_f=body\.live/);
+  }, {
+    url: { current: () => "/dashboard?_f=body.live" }
+  } as never));
+  assert.match(html, /hx-get="\/dashboard\?_f=body\.live"/);
+  assert.match(html, /hx-trigger="every 5s"/);
   assert.match(html, /href="https:\/\/demo\.tunnels\.example\.test"/);
   assert.match(html, /IP validation/);
   assert.match(html, /data-expires-at=/);

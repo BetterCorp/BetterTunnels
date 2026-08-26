@@ -1,5 +1,5 @@
 /** @jsxImportSource jsx-htmx */
-import type { HtmlRenderable } from "@betterportal/framework";
+import type { HtmlRenderable, ViewRenderContext } from "@betterportal/framework";
 import { js } from "jsx-htmx";
 import type { DashboardData } from "../GET.js";
 
@@ -83,12 +83,12 @@ export function renderDashboard(data: DashboardData): HtmlRenderable {
   );
 }
 
-export function render(data: DashboardData): HtmlRenderable {
+export function render(data: DashboardData, ctx: ViewRenderContext): HtmlRenderable {
   return (
     <div
-      hx-ext="sse"
+      hx-get={ctx.url.current({ component: "body.live" })}
+      hx-trigger="every 5s"
       hx-swap="innerHTML"
-      {...{ "hx-sse:connect": "/dashboard/__sse?_f=body.live" }}
     >
       {renderDashboard(data)}
       <script>{js(`

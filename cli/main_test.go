@@ -8,8 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -179,5 +184,33 @@ func TestReauthPolicyClose(t *testing.T) {
 	}
 	if shouldReauthenticate(1008, "tunnel expired") {
 		t.Fatal("unrelated policy close triggered reauthentication")
+	}
+}
+
+func TestInstallDownloadedUpdateRejectsWrongVersion(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "candidate.go")
+	if err := os.WriteFile(source, []byte("package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"v9.9.8\") }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ext := ""
+	if runtime.GOOS == "windows" {
+		ext = ".exe"
+	}
+	candidate := filepath.Join(dir, "candidate"+ext)
+	if output, err := exec.Command("go", "build", "-o", candidate, source).CombinedOutput(); err != nil {
+		t.Fatalf("build candidate: %v\n%s", err, output)
+	}
+	target := filepath.Join(dir, "btunnel"+ext)
+	if err := os.WriteFile(target, []byte("old CLI"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	err := installDownloadedUpdate(target, candidate, "9.9.9")
+	if err == nil || !strings.Contains(err.Error(), "installed CLI reports v9.9.8, expected v9.9.9") {
+		t.Fatalf("unexpected verification result: %v", err)
+	}
+	if restored, err := os.ReadFile(target); err != nil || string(restored) != "old CLI" {
+		t.Fatalf("original CLI was not restored: %q, %v", restored, err)
 	}
 }

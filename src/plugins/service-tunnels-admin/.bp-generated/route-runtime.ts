@@ -2,11 +2,13 @@
 import {
   createHandler as baseCreateHandler,
   createRawHandler as baseCreateRawHandler,
+  createSse as baseCreateSse,
   createStreamHandler as baseCreateStreamHandler
 } from "@betterportal/framework";
-import type { Plugin } from "../index.js";
+type PluginFeature = Record<never, never>;
 type ServiceConfig = Record<string, unknown>;
 
-export const createHandler = baseCreateHandler.forContext<Plugin, ServiceConfig>();
-export const createRawHandler = baseCreateRawHandler.forContext<Plugin, ServiceConfig>();
-export const createStreamHandler = baseCreateStreamHandler.forContext<Plugin, ServiceConfig>();
+export const createHandler = baseCreateHandler.forContext<PluginFeature, ServiceConfig>();
+export const createRawHandler = baseCreateRawHandler.forContext<PluginFeature, ServiceConfig>();
+export const createSse = baseCreateSse.forContext<PluginFeature, ServiceConfig>();
+export const createStreamHandler = baseCreateStreamHandler.forContext<PluginFeature, ServiceConfig>();

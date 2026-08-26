@@ -1721,7 +1721,7 @@ func updateCLI(target string) (bool, error) {
 			return false, err
 		}
 	}
-	if err := installDownloadedUpdate(exe, tempPath); err != nil {
+	if err := installDownloadedUpdate(exe, tempPath, desired); err != nil {
 		_ = os.Remove(tempPath)
 		return false, err
 	}
@@ -1911,10 +1911,7 @@ func checksumForAsset(raw, assetName string) string {
 	return ""
 }
 
-func installDownloadedUpdate(exe, tempPath string) error {
-	if runtime.GOOS == "windows" {
-		return installDownloadedUpdateWindows(exe, tempPath)
-	}
+func installDownloadedUpdate(exe, tempPath, desired string) error {
 	backup := exe + ".old"
 	_ = os.Remove(backup)
 	if err := os.Rename(exe, backup); err != nil {
@@ -1924,17 +1921,23 @@ func installDownloadedUpdate(exe, tempPath string) error {
 		_ = os.Rename(backup, exe)
 		return err
 	}
+	output, err := exec.Command(exe, "version").CombinedOutput()
+	installed := normalizeVersion(string(output))
+	if err != nil || installed != desired {
+		verifyErr := err
+		if verifyErr == nil {
+			verifyErr = fmt.Errorf("installed CLI reports %s, expected %s", versionLabel(installed), versionLabel(desired))
+		}
+		if removeErr := os.Remove(exe); removeErr != nil {
+			return fmt.Errorf("update verification failed: %w; rollback remove failed: %v", verifyErr, removeErr)
+		}
+		if restoreErr := os.Rename(backup, exe); restoreErr != nil {
+			return fmt.Errorf("update verification failed: %w; rollback failed: %v", verifyErr, restoreErr)
+		}
+		return fmt.Errorf("update verification failed: %w", verifyErr)
+	}
 	_ = os.Remove(backup)
 	return nil
-}
-
-func installDownloadedUpdateWindows(exe, tempPath string) error {
-	script := tempPath + ".cmd"
-	body := fmt.Sprintf("@echo off\r\nping 127.0.0.1 -n 3 > nul\r\nmove /Y %q %q > nul\r\ndel %%~f0\r\n", tempPath, exe)
-	if err := os.WriteFile(script, []byte(body), 0o600); err != nil {
-		return err
-	}
-	return exec.Command("cmd", "/C", "start", "", "/MIN", script).Start()
 }
 
 func releaseAssetName() string {
