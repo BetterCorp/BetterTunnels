@@ -1,7 +1,21 @@
 import * as av from "anyvali";
 import type { Infer } from "anyvali";
-import { createHandler } from "@betterportal/framework";
+import { createHandler, type ApiAuthRequirement, type CacheHints } from "@betterportal/framework";
 import { prisma } from "../../../../prisma.js";
+
+export const operationId = "better-tunnels.tunnels";
+export const title = "Tunnel Sessions";
+export const description = "Tunnel sessions, status, and recent activity.";
+export const auth: ApiAuthRequirement = {
+  required: true,
+  permissions: [
+    { serviceId: "service.betterportal.tunnels", viewId: operationId, permissions: ["read"] }
+  ]
+};
+export const cacheHints: CacheHints = {
+  ttlSeconds: 5,
+  varyBy: ["accept", "authorization", "x-bp-tenant-id", "x-bp-app-id"]
+};
 
 const TunnelRowSchema = av.object({
   id: av.string(),

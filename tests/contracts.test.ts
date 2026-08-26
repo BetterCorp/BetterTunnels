@@ -8,7 +8,7 @@ import { buildStreamingProxyResponse, publicRequestUrl, tunnelUnavailable, verif
 import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
-import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_theme.bootstrap1/GET.js";
+import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_renderer.bootstrap1/GET.js";
 
 test("normalizes tunnel hostnames", () => {
   assert.equal(normalizeHostPart("127.0.0.1"), "127-0-0-1");
@@ -281,7 +281,7 @@ test("registers the dashboard as a native SSE view", () => {
   assert.ok(route?.sse);
   assert.equal(typeof route.sse.handler, "function");
 
-  const fragment = route.themeRenderers.bootstrap1?.fragments.find(
+  const fragment = route.renderers.bootstrap1?.fragments.find(
     (candidate) => candidate.rendererId === "body.live"
   );
   assert.equal(typeof fragment?.sseRender, "function");

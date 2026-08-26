@@ -1,8 +1,17 @@
 import * as av from "anyvali";
 import type { Infer } from "anyvali";
-import { createHandler } from "@betterportal/framework";
+import { createHandler, type ApiAuthRequirement, type CacheHints } from "@betterportal/framework";
 import { hashSecret, verifySecret } from "../../../../../auth.js";
 import { prisma } from "../../../../../prisma.js";
+
+export const operationId = "better-tunnels.cli-auth.verify";
+export const title = "CLI Authentication";
+export const description = "Approves a pending BetterTunnels CLI login session.";
+export const auth: ApiAuthRequirement = { required: true, permissions: [] };
+export const cacheHints: CacheHints = {
+  ttlSeconds: 0,
+  varyBy: ["accept", "authorization", "x-bp-tenant-id", "x-bp-app-id"]
+};
 
 export const QuerySchema = av.object({
   session: av.optional(av.string().minLength(1)),
