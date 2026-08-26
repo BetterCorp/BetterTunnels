@@ -18,6 +18,6 @@
     "moduleResolution": "NodeNext",
     "resolveJsonModule": true
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "src/plugins/service-tunnels-admin/.bp-generated/**/*.ts"],
   "exclude": ["node_modules", "lib"]
 }

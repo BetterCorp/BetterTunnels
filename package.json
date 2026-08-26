@@ -9,6 +9,7 @@
   },
   "files": [
     "lib/",
+    "lib/plugins/service-tunnels-admin/.bp-generated/",
     "prisma/",
     "bsb-plugin.json",
     "betterportal-logo.png",
