@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildSubdomain, buildTunnelSubdomain, normalizeHostPart } from "../src/plugins/service-tunnels-client/ids.js";
 import { tunnelStatusAfterDisconnect } from "../src/plugins/service-tunnels-client/registry.js";
 import { TunnelCreateSchema } from "../src/plugins/service-tunnels-client/schemas.js";
+import { buildAuthUrl, DEFAULT_AUTH_APP_BASE_URL, DEFAULT_AUTH_VERIFY_PATH } from "../src/plugins/service-tunnels-client/index.js";
 import { buildStreamingProxyResponse, publicRequestUrl, tunnelUnavailable, verificationFailureResponse } from "../src/plugins/service-tunnels-proxy/http.js";
 import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
@@ -77,6 +78,13 @@ test("matches tunnel creators using the stored session hash", () => {
   const storedHash = hashSecret("169.255.37.21");
   assert.equal(verifySecret("169.255.37.21", storedHash), true);
   assert.equal(verifySecret("169.255.37.22", storedHash), false);
+});
+
+test("uses the BetterPortal tunnels route for CLI authentication", () => {
+  assert.equal(
+    buildAuthUrl(DEFAULT_AUTH_APP_BASE_URL, DEFAULT_AUTH_VERIFY_PATH, "browser-key"),
+    "https://my.betterportal.app/tunnels/cli-auth/verify?key=browser-key"
+  );
 });
 
 test("classifies tunnel disconnects at expiry", () => {

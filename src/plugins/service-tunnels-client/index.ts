@@ -33,6 +33,9 @@ import {
 import { TunnelRegistry, tunnelStatusAfterDisconnect, type ActiveTunnel, type PendingRequest } from "./registry.js";
 import TunnelWebClient from "../../.bsb/clients/service-tunnels-proxy.js";
 
+export const DEFAULT_AUTH_APP_BASE_URL = "https://my.betterportal.app";
+export const DEFAULT_AUTH_VERIFY_PATH = "/tunnels/cli-auth/verify";
+
 export const Config = createConfigSchema(
   {
     name: "service-tunnels-client",
@@ -46,8 +49,8 @@ export const Config = createConfigSchema(
     port: av.number().default(8081).describe("Client API listener port"),
     domain: av.string().default("tunnels.betterportal.dev").describe("Default public tunnel domain"),
     publicUrl: av.string().default("https://tunnels.betterportal.dev").describe("Public base URL"),
-    authAppBaseUrl: av.string().default("https://betterportal.cloud").describe("BetterPortal app URL used for CLI auth"),
-    authVerifyPath: av.string().default("/cli-auth/verify").describe("BetterPortal CLI auth verify route")
+    authAppBaseUrl: av.string().default(DEFAULT_AUTH_APP_BASE_URL).describe("BetterPortal app URL used for CLI auth"),
+    authVerifyPath: av.string().default(DEFAULT_AUTH_VERIFY_PATH).describe("BetterPortal CLI auth verify route")
   }).describe("service-tunnels-client config")
 );
 
@@ -802,7 +805,7 @@ function json(value: unknown, status = 200): Response {
   });
 }
 
-function buildAuthUrl(base: string, path: string, browserKey: string): string {
+export function buildAuthUrl(base: string, path: string, browserKey: string): string {
   const url = new URL(path.startsWith("/") ? path : `/${path}`, base);
   url.searchParams.set("key", browserKey);
   return url.toString();

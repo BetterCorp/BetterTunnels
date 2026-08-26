@@ -73,7 +73,7 @@ const ConfigSchemas: ConfigSchemaDescriptor[] = [
         required: true,
         ui: {
           control: "url",
-          placeholder: "https://betterportal.cloud"
+          placeholder: "https://my.betterportal.app"
         }
       },
       {
