@@ -15,8 +15,8 @@ SET "package" = CASE
   ELSE 'authed'::"AccountPackage"
 END;
 
-DROP INDEX IF EXISTS "Account_email_key";
 ALTER TABLE "Account"
+  DROP CONSTRAINT IF EXISTS "Account_email_key",
   DROP COLUMN "plan",
   DROP COLUMN "verificationBypass",
   DROP COLUMN "ipVerification";
