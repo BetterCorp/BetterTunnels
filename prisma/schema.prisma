@@ -8,13 +8,20 @@ datasource db {
 }
 
 model Account {
-  id                 String      @id @default(cuid())
-  email              String?     @unique
-  plan               AccountPlan @default(anonymous)
-  verificationBypass Boolean     @default(false)
-  ipVerification     Boolean     @default(false)
-  createdAt          DateTime    @default(now())
-  tunnels            Tunnel[]
+  id                    String              @id @default(cuid())
+  tenantId              String?
+  bpUserSubject         String?
+  email                 String?
+  package               AccountPackage      @default(authed)
+  defaultValidation     String              @default("cookie")
+  defaultTunnelTtlHours Int                 @default(24)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  tunnels               Tunnel[]
+  deviceTokens          ClientDeviceToken[]
+
+  @@unique([tenantId, bpUserSubject])
+  @@index([tenantId])
 }
 
 model ClientSession {
@@ -40,7 +47,7 @@ model Tunnel {
   validation    String        @default("cookie")
   status        TunnelStatus  @default(created)
   createdAt     DateTime      @default(now())
-  expiresAt     DateTime
+  expiresAt     DateTime?
   account       Account?      @relation(fields: [accountId], references: [id])
   session       ClientSession @relation(fields: [sessionId], references: [id])
   validations   VisitorValidation[]
@@ -113,6 +120,7 @@ model ClientDeviceToken {
   revokedAt      DateTime?
   lastUsedAt     DateTime?
   createdAt      DateTime  @default(now())
+  account        Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, bpUserSubject])
   @@index([expiresAt])
@@ -141,11 +149,10 @@ enum TunnelStatus {
   closed
 }
 
-enum AccountPlan {
-  anonymous
-  free
-  paid
-  admin
+enum AccountPackage {
+  authed
+  junior
+  senior
 }
 
 enum AuthSessionStatus {

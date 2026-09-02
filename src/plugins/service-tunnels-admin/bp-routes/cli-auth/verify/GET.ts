@@ -1,6 +1,7 @@
 import * as av from "anyvali";
 import type { Infer } from "anyvali";
-import { createHandler, type ApiAuthRequirement, type CacheHints } from "@betterportal/framework";
+import type { ApiAuthRequirement, CacheHints } from "@betterportal/framework";
+import { createHandler } from "../../../.bp-generated/route-runtime.js";
 import { hashSecret, verifySecret } from "../../../../../auth.js";
 import { prisma } from "../../../../../prisma.js";
 

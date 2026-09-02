@@ -96,6 +96,13 @@ const ConfigSchemas: ConfigSchemaDescriptor[] = [
   }
 ];
 
+export interface BetterTunnelsServiceConfig {
+  mainAuthAppPublicUrl: string;
+  mainAuthAppId?: string;
+}
+
+export type ServiceConfig = BetterTunnelsServiceConfig;
+
 export class Plugin extends BPService<InstanceType<typeof Config>, typeof EventSchemas> {
   static Config = Config;
   static EventSchemas = EventSchemas;

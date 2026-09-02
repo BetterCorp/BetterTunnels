@@ -187,6 +187,22 @@ func TestReauthPolicyClose(t *testing.T) {
 	}
 }
 
+func TestParseProfileUpdate(t *testing.T) {
+	validation, err := parseProfileUpdate([]string{"set", "validation", "ip"})
+	if err != nil || validation.DefaultValidation == nil || *validation.DefaultValidation != "ip" {
+		t.Fatalf("validation update = %#v, %v", validation, err)
+	}
+	ttl, err := parseProfileUpdate([]string{"set", "ttl", "168"})
+	if err != nil || ttl.DefaultTunnelTTLHours == nil || *ttl.DefaultTunnelTTLHours != 168 {
+		t.Fatalf("ttl update = %#v, %v", ttl, err)
+	}
+	for _, invalid := range [][]string{{"set", "validation", "other"}, {"set", "ttl", "169"}, {"set"}} {
+		if _, err := parseProfileUpdate(invalid); err == nil {
+			t.Fatalf("accepted invalid profile update %v", invalid)
+		}
+	}
+}
+
 func TestInstallDownloadedUpdateRejectsWrongVersion(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "candidate.go")

@@ -137,14 +137,12 @@ Unauthenticated tunnels:
 - Random subdomain only.
 - Creator IP bypasses visitor verification while the tunnel session is active.
 
-Registered tunnels:
+Account packages:
 
-- Higher limits.
-- Longer sessions.
-- Stable random subdomain for the same account/port/IP tuple within a 24 hour window.
-- Authenticated users may set the 6 character prefix.
-- Config-defined prefixes let a repo spin up stable preconfigured tunnels quickly.
-- Turnstile only on tunnel creation/start unless risk checks trigger.
+- `authed`: 24-hour tunnels, configured prefixes, and cookie or IP validation.
+- `junior`: stable short account/target hashes, configured prefixes, cookie or IP validation, and configurable lifetimes up to seven days.
+- `senior`: stable short account/target hashes, forced `none` validation, and no tunnel expiry.
+- Account defaults are stored server-side and managed through BetterPortal or `btunnel profile`.
 
 Prefix rule:
 
@@ -277,8 +275,8 @@ x9y8z7-port3210-devhost.domain
 Subdomain rules:
 
 - Anonymous tunnels always get a fresh random 6 character prefix.
-- Authenticated tunnels reuse the same 6 character prefix for the same account, port, and IP/host tuple for up to 24 hours.
-- Custom subdomains are not part of the MVP.
+- Junior and senior tunnels use a stable short hash for the same tenant, user, and local target.
+- Configured prefixes remain labels; account packages do not grant arbitrary hostnames.
 - The database mapping is authoritative.
 
 ## Persistence
@@ -500,9 +498,8 @@ Authenticated `.bettertunnel` behavior:
 
 - `prefix` is honored if valid and available.
 - Same prefix can be reused for fast repo startup.
-- Higher limits and longer timeouts apply.
-- Account plan controls feature flags such as IP-based verification, verification bypass, custom prefixes, limits, and retention.
-- Paid/registered users can verify trusted public IPs for automation where browser cookies are not practical.
+- Account package controls validation, stable short domains, and tunnel lifetime.
+- Account defaults sync between devices through `btunnel profile`.
 - Successful CLI authentication trusts only a hashed IPv4 `/24` or IPv6 `/64` range for that tenant/user.
 - Trusted ranges expire one year after last use; an unknown range denies the token and requires re-authentication before it is linked.
 - Tunnel commands automatically enter the browser login flow when saved authentication is rejected.

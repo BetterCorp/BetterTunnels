@@ -15,10 +15,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { H3, toNodeHandler } from "h3";
 import { WebSocketServer, type WebSocket } from "ws";
-import { TunnelCreateSchema, ClientFrameSchema, AuthStartRequestSchema, AuthStartResponseSchema, AuthStatusResponseSchema } from "./schemas.js";
-import { buildTunnelSubdomain, randomPrefix } from "./ids.js";
+import { TunnelCreateSchema, ClientFrameSchema, AuthStartRequestSchema, AuthStartResponseSchema, AuthStatusResponseSchema, ClientProfileResponseSchema, ClientProfileUpdateSchema } from "./schemas.js";
+import { buildAccountSubdomain, buildTunnelSubdomain, randomPrefix } from "./ids.js";
 import { prisma } from "../../prisma.js";
 import { initializePrisma } from "../../prisma.js";
+import { accountProfile, accountTunnelKey, ensureAccount, resolveTunnelPolicy, type AccountSettings } from "../../accounts.js";
 import {
   AUTH_SESSION_TTL_MS,
   DEVICE_TOKEN_TTL_MS,
@@ -244,19 +245,54 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       const token = bearerToken(event.req.headers);
       const auth = await validateDeviceToken(token, proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
       if (!auth) return json({ status: "unauthenticated" }, 401);
+      const policy = resolveTunnelPolicy(auth.account);
       return json({
         status: "authenticated",
         serverVersion: this.pluginPackageVersion,
         tenantId: auth.tenantId,
         bpUserSubject: auth.bpUserSubject,
+        package: policy.package,
         tokenExpiresAt: auth.expiresAt.toISOString(),
+        profile: ClientProfileResponseSchema.parse(accountProfile(auth.account)),
         limits: {
-          tunnelTtlHours: 24,
+          tunnelTtlHours: policy.tunnelTtlHours ?? 0,
           requestTimeoutSeconds: 300,
           idleTimeoutSeconds: 60,
-          customPrefixes: true
+          customPrefixes: true,
+          unlimitedTunnelLifetime: policy.tunnelTtlHours === undefined,
+          stableSubdomains: policy.stableSubdomains,
+          validation: policy.validation
         }
       });
+    });
+
+    this.app.get("/api/client/profile", async (event) => {
+      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
+      return auth ? json(ClientProfileResponseSchema.parse(accountProfile(auth.account))) : json({ error: "authentication_required" }, 401);
+    });
+
+    this.app.patch("/api/client/profile", async (event) => {
+      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
+      if (!auth) return json({ error: "authentication_required" }, 401);
+      const input = ClientProfileUpdateSchema.parse(await safeJson(event.req));
+      if (input.defaultValidation === "none" && auth.account.package !== "senior") {
+        return json({ error: "validation_none_requires_senior" }, 403);
+      }
+      const account = await prisma.account.update({
+        where: { id: auth.account.id },
+        data: {
+          ...(input.defaultValidation ? { defaultValidation: input.defaultValidation } : {}),
+          ...(input.defaultTunnelTtlHours ? { defaultTunnelTtlHours: input.defaultTunnelTtlHours } : {})
+        }
+      });
+      await prisma.auditEvent.create({
+        data: {
+          event: "account.defaults.updated",
+          subjectId: auth.bpUserSubject,
+          data: { accountId: account.id, defaultValidation: account.defaultValidation, defaultTunnelTtlHours: account.defaultTunnelTtlHours }
+        }
+      });
+      return json(ClientProfileResponseSchema.parse(accountProfile(account)));
     });
 
     this.app.post("/api/client/auth/start", async (event) => {
@@ -324,9 +360,11 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       const ipRangeHash = hashSecret(ipRange.cidr);
       const trustedAt = new Date();
       const trustedUntil = new Date(trustedAt.getTime() + TRUSTED_IP_TTL_MS);
+      const account = await ensureAccount(session.tenantId, session.bpUserSubject, session.bpUserEmail ?? undefined);
       await prisma.$transaction([
         prisma.clientDeviceToken.create({
           data: {
+            accountId: account.id,
             tenantId: session.tenantId,
             bpUserSubject: session.bpUserSubject,
             tokenHash: hashSecret(deviceToken),
@@ -410,7 +448,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
 
   async dispose(): Promise<void> {
     for (const tunnel of this.registry.values()) {
-      clearTimeout(tunnel.expiryTimer);
+      if (tunnel.expiryTimer) clearTimeout(tunnel.expiryTimer);
       tunnel.ws.close(1001, "server shutting down");
     }
     await prisma.tunnel.updateMany({
@@ -456,16 +494,22 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     }
 
     const authenticated = !!authContext;
-    const validation = authenticated && input.validation === "ip" ? "ip" : "cookie";
+    const policy = authContext ? resolveTunnelPolicy(authContext.account, input.validation) : undefined;
+    const validation = policy?.validation ?? "cookie";
     let subdomain: string | undefined;
-    if (!(authenticated && input.prefix)) {
+    if (authContext && policy?.stableSubdomains) {
+      subdomain = buildAccountSubdomain(
+        input.prefix,
+        accountTunnelKey(authContext.tenantId, authContext.bpUserSubject, input.targetHost, input.targetPort)
+      );
+    } else if (!(authenticated && input.prefix)) {
       // Reuse the prior subdomain for this session so reconnects keep the same public URL.
       const prior = await prisma.tunnel.findFirst({
         where: {
           sessionId: input.sessionId,
           targetHost: input.targetHost,
           targetPort: input.targetPort,
-          expiresAt: { gt: new Date() }
+          OR: [{ expiresAt: { gt: new Date() } }, { expiresAt: null }]
         },
         orderBy: { expiresAt: "desc" }
       });
@@ -476,7 +520,10 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       subdomain = buildTunnelSubdomain(prefix, input.targetPort, clientIp);
     }
     const publicTunnelUrl = publicUrl.replace(/\/$/, "").replace(`://${domain}`, `://${subdomain}.${domain}`);
-    const expiresAt = new Date(Date.now() + (authenticated ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000));
+    const tunnelTtlHours = policy?.tunnelTtlHours ?? (authenticated ? 24 : 6);
+    const expiresAt = policy && policy.tunnelTtlHours === undefined
+      ? undefined
+      : new Date(Date.now() + tunnelTtlHours * 60 * 60 * 1000);
     const sessionObs = this.createTrace("bt.client.session", {
       "bt.client.session_id": input.sessionId,
       "bt.tunnel.subdomain": subdomain,
@@ -492,15 +539,15 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       where: { id: input.sessionId },
       create: {
         id: input.sessionId,
-        accountId: authContext?.accountId,
+        accountId: authContext?.account.id,
         userAgent: Array.isArray(userAgent) ? userAgent.join(" ") : userAgent,
         ipHash: hashSecret(clientIp),
-        expiresAt
+        expiresAt: expiresAt ?? null
       },
       update: {
         ipHash: hashSecret(clientIp),
         userAgent: Array.isArray(userAgent) ? userAgent.join(" ") : userAgent,
-        expiresAt
+        expiresAt: expiresAt ?? null
       }
     });
 
@@ -514,10 +561,10 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         targetPort: input.targetPort,
         authenticated,
         validation,
-        accountId: authContext?.accountId,
+        accountId: authContext?.account.id,
         status: "active",
         publicUrl: publicTunnelUrl,
-        expiresAt
+        expiresAt: expiresAt ?? null
       },
       update: {
         sessionId: session.id,
@@ -526,19 +573,17 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         targetPort: input.targetPort,
         authenticated,
         validation,
-        accountId: authContext?.accountId,
+        accountId: authContext?.account.id,
         status: "active",
         publicUrl: publicTunnelUrl,
-        expiresAt
+        expiresAt: expiresAt ?? null
       }
     });
 
-    const expiryTimer = setTimeout(() => {
-      if (this.registry.get(subdomain)?.ws === ws) {
-        ws.close(1008, "tunnel expired");
-      }
-    }, Math.max(0, expiresAt.getTime() - Date.now()));
-    expiryTimer.unref();
+    const expiryTimer = expiresAt ? setTimeout(() => {
+      if (this.registry.get(subdomain)?.ws === ws) ws.close(1008, "tunnel expired");
+    }, Math.max(0, expiresAt.getTime() - Date.now())) : undefined;
+    expiryTimer?.unref();
 
     const tunnel: ActiveTunnel = {
       id: tunnelRow.id,
@@ -563,14 +608,14 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       type: "tunnel.ready",
       publicUrl: publicTunnelUrl,
       subdomain,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: expiresAt?.toISOString(),
       serverVersion: this.pluginPackageVersion,
       validation
     }));
 
     ws.on("message", (raw) => this.handleClientFrame(tunnel, raw.toString()));
     ws.on("close", (code, reason) => {
-      clearTimeout(tunnel.expiryTimer);
+      if (tunnel.expiryTimer) clearTimeout(tunnel.expiryTimer);
       sessionObs.log.warn("CLIENT TUNNEL disconnected {subdomain}", { subdomain });
       for (const [requestId, pending] of tunnel.pending.entries()) {
         this.failPending(tunnel, requestId, pending, new Error("Tunnel client disconnected."));
@@ -811,7 +856,7 @@ export function buildAuthUrl(base: string, path: string, browserKey: string): st
   return url.toString();
 }
 
-async function validateDeviceToken(token: string | undefined, clientIp: string, userAgent: string): Promise<{ accountId?: string; tenantId: string; bpUserSubject: string; expiresAt: Date } | undefined> {
+async function validateDeviceToken(token: string | undefined, clientIp: string, userAgent: string): Promise<{ account: AccountSettings; tenantId: string; bpUserSubject: string; expiresAt: Date } | undefined> {
   if (!token) return undefined;
   const ipRange = normalizeIpRange(clientIp);
   if (!ipRange) return undefined;
@@ -837,10 +882,12 @@ async function validateDeviceToken(token: string | undefined, clientIp: string, 
   });
   if (!trustedRange) return undefined;
 
+  const account = await ensureAccount(row.tenantId, row.bpUserSubject);
+
   await prisma.$transaction([
     prisma.clientDeviceToken.update({
       where: { id: row.id },
-      data: { lastUsedAt: now }
+      data: { accountId: account.id, lastUsedAt: now }
     }),
     prisma.clientTrustedIpRange.upsert({
       where: {
@@ -866,7 +913,7 @@ async function validateDeviceToken(token: string | undefined, clientIp: string, 
     })
   ]);
   return {
-    accountId: row.accountId ?? undefined,
+    account,
     tenantId: row.tenantId,
     bpUserSubject: row.bpUserSubject,
     expiresAt: row.expiresAt

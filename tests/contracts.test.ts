@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildSubdomain, buildTunnelSubdomain, normalizeHostPart } from "../src/plugins/service-tunnels-client/ids.js";
+import { accountTunnelKey, resolveTunnelPolicy } from "../src/accounts.js";
+import { buildAccountSubdomain, buildSubdomain, buildTunnelSubdomain, normalizeHostPart } from "../src/plugins/service-tunnels-client/ids.js";
 import { tunnelStatusAfterDisconnect } from "../src/plugins/service-tunnels-client/registry.js";
 import { TunnelCreateSchema } from "../src/plugins/service-tunnels-client/schemas.js";
 import { buildAuthUrl, DEFAULT_AUTH_APP_BASE_URL, DEFAULT_AUTH_VERIFY_PATH } from "../src/plugins/service-tunnels-client/index.js";
@@ -10,11 +11,39 @@ import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
 import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_renderer.bootstrap5/GET.js";
+import { RequestSchema as ProfileUpdateSchema } from "../src/plugins/service-tunnels-admin/bp-routes/profile/POST.js";
 
 test("normalizes tunnel hostnames", () => {
   assert.equal(normalizeHostPart("127.0.0.1"), "127-0-0-1");
   assert.equal(buildSubdomain("abc123", 3300, "127.0.0.1"), "abc123-port3300-127-0-0-1");
   assert.equal(buildTunnelSubdomain("abc123", 3300, "203.0.113.9"), "abc123-port3300-203-0-113-9");
+  assert.equal(buildAccountSubdomain("My API", "abc123"), "my-api-abc123");
+});
+
+test("applies account tunnel packages", () => {
+  const account = { package: "authed" as const, defaultValidation: "cookie", defaultTunnelTtlHours: 24 };
+  assert.deepEqual(resolveTunnelPolicy(account), {
+    package: "authed", validation: "cookie", tunnelTtlHours: 24, maxTunnelTtlHours: 24, stableSubdomains: false
+  });
+  assert.equal(resolveTunnelPolicy(account, "none").validation, "cookie");
+  assert.equal(resolveTunnelPolicy({ ...account, defaultValidation: "none" }).validation, "cookie");
+  assert.deepEqual(resolveTunnelPolicy({ ...account, package: "junior", defaultValidation: "ip", defaultTunnelTtlHours: 200 }), {
+    package: "junior", validation: "ip", tunnelTtlHours: 168, maxTunnelTtlHours: 168, stableSubdomains: true
+  });
+  assert.deepEqual(resolveTunnelPolicy({ ...account, package: "senior" }, "cookie"), {
+    package: "senior", validation: "none", stableSubdomains: true
+  });
+  const key = accountTunnelKey("tenant", "user", "127.0.0.1", 3000);
+  assert.equal(key.length, 12);
+  assert.equal(key, accountTunnelKey("tenant", "user", "127.0.0.1", 3000));
+  assert.notEqual(key, accountTunnelKey("tenant", "user", "127.0.0.1", 3001));
+});
+
+test("accepts profile defaults from an HTML form", () => {
+  assert.deepEqual(ProfileUpdateSchema.parse({ defaultValidation: "ip", defaultTunnelTtlHours: "168" }), {
+    defaultValidation: "ip",
+    defaultTunnelTtlHours: 168
+  });
 });
 
 test("reconstructs public URLs from the trusted ingress", () => {
@@ -91,6 +120,7 @@ test("classifies tunnel disconnects at expiry", () => {
   const expiresAt = new Date("2026-07-12T12:00:00Z");
   assert.equal(tunnelStatusAfterDisconnect(expiresAt, new Date("2026-07-12T11:59:59Z")), "disconnected");
   assert.equal(tunnelStatusAfterDisconnect(expiresAt, expiresAt), "expired");
+  assert.equal(tunnelStatusAfterDisconnect(undefined, expiresAt), "disconnected");
 });
 
 test("negotiates unavailable tunnel responses", async () => {
@@ -284,16 +314,26 @@ test("gates Turnstile submission and accepts recorded IP validation", async () =
   assert.equal(guardedRedirect.headers.get("location"), embeddedUrl.toString());
 });
 
-test("registers the dashboard with a Bootstrap 5 live fragment", () => {
+test("senior tunnel validation bypasses verification", async () => {
+  const flow = createVerificationFlow({
+    domain: "tunnels.example.test",
+    verificationHost: "verify.tunnels.example.test",
+    cookieSecret: "secret"
+  });
+  const request = new Request("https://demo.tunnels.example.test/");
+  assert.equal(await flow.enforce({ req: request } as never, new URL(request.url), "203.0.113.1", "test", "none"), undefined);
+});
+
+test("registers the dashboard with a Bootstrap 5 live component", () => {
   const route = registry.routes.find((candidate) => candidate.viewId === "better-tunnels.dashboard");
   assert.equal(route?.sse, undefined);
   assert.ok(route?.renderers.bootstrap5);
   assert.equal(route?.renderers.bootstrap1, undefined);
 
-  const fragment = route.renderers.bootstrap5?.fragments.find(
-    (candidate) => candidate.rendererId === "body.live"
+  const component = route.renderers.bootstrap5?.components.find(
+    (candidate) => candidate.rendererId === "live"
   );
-  assert.equal(typeof fragment?.render, "function");
+  assert.equal(typeof component?.render, "function");
 
   const html = String(renderDashboard({
     activeTunnels: 1,
@@ -312,9 +352,9 @@ test("registers the dashboard with a Bootstrap 5 live fragment", () => {
       bytesOut: 4
     }]
   }, {
-    url: { current: () => "/dashboard?_f=body.live" }
+    url: { current: () => "/dashboard?_c=live" }
   } as never));
-  assert.match(html, /hx-get="\/dashboard\?_f=body\.live"/);
+  assert.match(html, /hx-get="\/dashboard\?_c=live"/);
   assert.match(html, /hx-trigger="every 5s"/);
   assert.match(html, /href="https:\/\/demo\.tunnels\.example\.test"/);
   assert.match(html, /IP validation/);
@@ -331,6 +371,8 @@ test("uses unique descriptive view titles", () => {
     "/dashboard": "Tunnel Dashboard",
     "/downloads": "CLI Downloads",
     "/landing": "Development Tunnels",
-    "/tunnels": "Tunnel Sessions"
+    "/profile": "Tunnel Profile",
+    "/tunnels": "Tunnel Sessions",
+    "/users": "Tunnel Users"
   });
 });

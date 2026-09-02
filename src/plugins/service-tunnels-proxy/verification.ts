@@ -75,6 +75,7 @@ export class VerificationFlow {
   }
 
   async enforce(event: H3Event, url: URL, clientIp: string, userAgent: string, validation: string = "cookie", ipValidated = false, creatorIp = false): Promise<Response | undefined> {
+    if (validation === "none") return undefined;
     if (creatorIp) return undefined;
     if (this.validHostCookie(event.req.headers, url.hostname, clientIp, userAgent)) {
       if (validation === "ip" && !ipValidated) await this.recordIpValidation(url.toString(), clientIp, userAgent);

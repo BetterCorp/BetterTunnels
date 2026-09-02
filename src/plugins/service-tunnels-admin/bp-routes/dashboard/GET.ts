@@ -24,7 +24,7 @@ const TunnelSchema = av.object({
   publicUrl: av.optional(av.string()),
   target: av.string(),
   validation: av.string(),
-  expiresAt: av.string(),
+  expiresAt: av.optional(av.string()),
   requests: av.number(),
   bytesIn: av.number(),
   bytesOut: av.number()
@@ -45,7 +45,7 @@ export async function loadDashboard(): Promise<DashboardData> {
   const now = new Date();
   const [tunnels, usageRows] = await Promise.all([
     prisma.tunnel.findMany({
-      where: { status: "active", expiresAt: { gt: now } },
+      where: { status: "active", OR: [{ expiresAt: { gt: now } }, { expiresAt: null }] },
       orderBy: { createdAt: "desc" },
       include: { usage: true }
     }),
@@ -63,7 +63,7 @@ export async function loadDashboard(): Promise<DashboardData> {
       target: `${tunnel.targetHost}:${tunnel.targetPort}`,
       publicUrl: tunnel.publicUrl ?? undefined,
       validation: tunnel.validation,
-      expiresAt: tunnel.expiresAt.toISOString(),
+      expiresAt: tunnel.expiresAt?.toISOString(),
       requests: tunnel.usage?.requests ?? 0,
       bytesIn: Number(tunnel.usage?.bytesIn ?? 0n),
       bytesOut: Number(tunnel.usage?.bytesOut ?? 0n)

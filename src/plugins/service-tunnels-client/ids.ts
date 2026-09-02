@@ -15,3 +15,7 @@ export function buildSubdomain(prefix: string, port: number, host: string): stri
 export function buildTunnelSubdomain(prefix: string, port: number, creatorIp: string): string {
   return buildSubdomain(prefix, port, creatorIp);
 }
+
+export function buildAccountSubdomain(prefix: string | undefined, accountTunnelKey: string): string {
+  return prefix ? `${normalizeHostPart(prefix)}-${accountTunnelKey}` : accountTunnelKey;
+}

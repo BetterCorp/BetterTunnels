@@ -166,6 +166,8 @@ func run(args []string) error {
 		return logout()
 	case "status":
 		return status()
+	case "profile":
+		return profile(args[1:])
 	case "version":
 		fmt.Println(versionLabel(version))
 		return nil
@@ -1246,6 +1248,7 @@ func usage() {
 	fmt.Println("usage: btunnel login")
 	fmt.Println("usage: btunnel logout")
 	fmt.Println("usage: btunnel status")
+	fmt.Println("usage: btunnel profile [set validation cookie|ip|none | set ttl 1..168]")
 	fmt.Println("usage: btunnel version")
 	fmt.Println("usage: btunnel update [version]")
 	fmt.Println("usage: btunnel http <port|host:port>")
@@ -1263,6 +1266,9 @@ func help() {
 	fmt.Println("  btunnel login                  Authenticate in your browser")
 	fmt.Println("  btunnel logout                 Clear the local auth token")
 	fmt.Println("  btunnel status                 Check CLI, server, auth, and limits")
+	fmt.Println("  btunnel profile                Show synced tunnel defaults")
+	fmt.Println("  btunnel profile set validation ip  Set the account validation default")
+	fmt.Println("  btunnel profile set ttl 168    Set the junior tunnel lifetime in hours")
 	fmt.Println("  btunnel http 3000              Expose localhost:3000")
 	fmt.Println("  btunnel http 127.0.0.1:8080    Expose a specific local target")
 	fmt.Println("  btunnel http 3000 --validation ip  Use IP + user-agent validation (authenticated only)")
@@ -1295,7 +1301,7 @@ func help() {
 	fmt.Println("  Authenticated tunnels may set validation to `ip` in the CLI or config.")
 	fmt.Println("  `ip` uses IP + user-agent validation without requiring a browser cookie.")
 	fmt.Println("  Anonymous tunnels ignore this setting and always use cookie validation.")
-	fmt.Println("  There is no unvalidated mode.")
+	fmt.Println("  Senior accounts always use unvalidated tunnels with no expiry.")
 }
 
 type authStartResponse struct {
@@ -1320,15 +1326,35 @@ type serviceStatusResponse struct {
 	ServerVersion  string        `json:"serverVersion"`
 	TenantID       string        `json:"tenantId,omitempty"`
 	BPUserSubject  string        `json:"bpUserSubject,omitempty"`
+	Package        string        `json:"package,omitempty"`
 	TokenExpiresAt string        `json:"tokenExpiresAt,omitempty"`
 	Limits         serviceLimits `json:"limits"`
 }
 
 type serviceLimits struct {
-	TunnelTTLHours     int  `json:"tunnelTtlHours"`
-	RequestTimeoutSecs int  `json:"requestTimeoutSeconds"`
-	IdleTimeoutSecs    int  `json:"idleTimeoutSeconds"`
-	CustomPrefixes     bool `json:"customPrefixes"`
+	TunnelTTLHours          int    `json:"tunnelTtlHours"`
+	RequestTimeoutSecs      int    `json:"requestTimeoutSeconds"`
+	IdleTimeoutSecs         int    `json:"idleTimeoutSeconds"`
+	CustomPrefixes          bool   `json:"customPrefixes"`
+	UnlimitedTunnelLifetime bool   `json:"unlimitedTunnelLifetime"`
+	StableSubdomains        bool   `json:"stableSubdomains"`
+	Validation              string `json:"validation"`
+}
+
+type profileResponse struct {
+	Package                 string `json:"package"`
+	DefaultValidation       string `json:"defaultValidation"`
+	DefaultTunnelTTLHours   int    `json:"defaultTunnelTtlHours"`
+	EffectiveValidation     string `json:"effectiveValidation"`
+	TunnelTTLHours          int    `json:"tunnelTtlHours,omitempty"`
+	MaxTunnelTTLHours       int    `json:"maxTunnelTtlHours,omitempty"`
+	UnlimitedTunnelLifetime bool   `json:"unlimitedTunnelLifetime"`
+	StableSubdomains        bool   `json:"stableSubdomains"`
+}
+
+type profileUpdateRequest struct {
+	DefaultValidation     *string `json:"defaultValidation,omitempty"`
+	DefaultTunnelTTLHours *int    `json:"defaultTunnelTtlHours,omitempty"`
 }
 
 func status() error {
@@ -1366,7 +1392,7 @@ func status() error {
 		printLimits(serviceLimits{TunnelTTLHours: 24, RequestTimeoutSecs: 300, IdleTimeoutSecs: 60, CustomPrefixes: true})
 		return nil
 	}
-	fmt.Printf("Authentication\n  Status: authenticated\n  User: %s\n  Tenant: %s\n  Token expires: %s\n", firstNonEmpty(state.Email, service.BPUserSubject, state.Subject), firstNonEmpty(service.TenantID, state.TenantID), firstNonEmpty(service.TokenExpiresAt, state.ExpiresAt))
+	fmt.Printf("Authentication\n  Status: authenticated\n  User: %s\n  Tenant: %s\n  Package: %s\n  Token expires: %s\n", firstNonEmpty(state.Email, service.BPUserSubject, state.Subject), firstNonEmpty(service.TenantID, state.TenantID), firstNonEmpty(service.Package, "authed"), firstNonEmpty(service.TokenExpiresAt, state.ExpiresAt))
 	if service.ServerVersion != "" {
 		fmt.Printf("  Server version: %s\n", versionLabel(service.ServerVersion))
 	}
@@ -1379,7 +1405,103 @@ func printLimits(limits serviceLimits) {
 	if limits.CustomPrefixes {
 		prefixes = "yes"
 	}
-	fmt.Printf("Effective limits\n  Tunnel lifetime: %dh\n  Request timeout: %ds\n  Idle timeout: %ds\n  Custom prefixes: %s\n", limits.TunnelTTLHours, limits.RequestTimeoutSecs, limits.IdleTimeoutSecs, prefixes)
+	lifetime := fmt.Sprintf("%dh", limits.TunnelTTLHours)
+	if limits.UnlimitedTunnelLifetime {
+		lifetime = "unlimited"
+	}
+	fmt.Printf("Effective limits\n  Tunnel lifetime: %s\n  Request timeout: %ds\n  Idle timeout: %ds\n  Custom prefixes: %s\n", lifetime, limits.RequestTimeoutSecs, limits.IdleTimeoutSecs, prefixes)
+	if limits.Validation != "" {
+		fmt.Printf("  Default validation: %s\n  Stable subdomains: %t\n", limits.Validation, limits.StableSubdomains)
+	}
+}
+
+func profile(args []string) error {
+	state, err := loadState()
+	if err != nil || state.Token == "" {
+		return errors.New("authentication required; run `btunnel login`")
+	}
+	base := clientHTTPBase()
+	if len(args) == 0 {
+		value, err := requestProfile(base, state.Token, "GET", nil)
+		if err != nil {
+			return err
+		}
+		printProfile(value)
+		return nil
+	}
+	update, err := parseProfileUpdate(args)
+	if err != nil {
+		return err
+	}
+	value, err := requestProfile(base, state.Token, "PATCH", &update)
+	if err != nil {
+		return err
+	}
+	printProfile(value)
+	return nil
+}
+
+func parseProfileUpdate(args []string) (profileUpdateRequest, error) {
+	if len(args) != 3 || args[0] != "set" {
+		return profileUpdateRequest{}, errors.New("usage: btunnel profile set validation cookie|ip|none | set ttl 1..168")
+	}
+	switch args[1] {
+	case "validation":
+		if args[2] != "cookie" && args[2] != "ip" && args[2] != "none" {
+			return profileUpdateRequest{}, errors.New("validation must be cookie, ip, or none")
+		}
+		return profileUpdateRequest{DefaultValidation: &args[2]}, nil
+	case "ttl":
+		hours, err := strconv.Atoi(args[2])
+		if err != nil || hours < 1 || hours > 168 {
+			return profileUpdateRequest{}, errors.New("ttl must be an integer from 1 to 168 hours")
+		}
+		return profileUpdateRequest{DefaultTunnelTTLHours: &hours}, nil
+	default:
+		return profileUpdateRequest{}, errors.New("profile setting must be validation or ttl")
+	}
+}
+
+func requestProfile(base, token, method string, update *profileUpdateRequest) (profileResponse, error) {
+	var body io.Reader
+	if update != nil {
+		encoded, err := json.Marshal(update)
+		if err != nil {
+			return profileResponse{}, err
+		}
+		body = bytes.NewReader(encoded)
+	}
+	req, err := http.NewRequest(method, base+"/api/client/profile", body)
+	if err != nil {
+		return profileResponse{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", clientUserAgent())
+	if update != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return profileResponse{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(resp.Body)
+		return profileResponse{}, fmt.Errorf("profile update failed: HTTP %s: %s", resp.Status, strings.TrimSpace(string(raw)))
+	}
+	var value profileResponse
+	if err := json.NewDecoder(resp.Body).Decode(&value); err != nil {
+		return profileResponse{}, err
+	}
+	return value, nil
+}
+
+func printProfile(profile profileResponse) {
+	lifetime := fmt.Sprintf("%dh", profile.TunnelTTLHours)
+	if profile.UnlimitedTunnelLifetime {
+		lifetime = "unlimited"
+	}
+	fmt.Printf("Tunnel profile\n  Package: %s\n  Default validation: %s\n  Default TTL: %dh\n  Effective validation: %s\n  Effective lifetime: %s\n  Stable subdomains: %t\n", profile.Package, profile.DefaultValidation, profile.DefaultTunnelTTLHours, profile.EffectiveValidation, lifetime, profile.StableSubdomains)
 }
 
 func checkHealth(base string) (string, error) {

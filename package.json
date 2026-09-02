@@ -38,23 +38,23 @@
     "check": "npm run build && npm test"
   },
   "dependencies": {
-    "@betterportal/framework": "^10.5.0",
-    "@betterportal/plugin-bsb": "^10.5.0",
-    "@bsb/base": "^9.6.76",
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
-    "anyvali": "^1.0.6",
+    "@betterportal/framework": "^10.6.5",
+    "@betterportal/plugin-bsb": "^10.6.5",
+    "@bsb/base": "^9.6.89",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "anyvali": "^1.1.0",
     "dotenv": "^17.2.3",
     "h3": "^2.0.1-rc.22",
-    "jsx-htmx": "^4.0.0-beta2",
+    "jsx-htmx": "^4.0.0",
     "pg": "^8.22.0",
     "ws": "^8.18.3"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/ws": "^8.18.1",
-    "prisma": "^7.8.0",
-    "tsx": "^4.21.0",
+    "prisma": "^7.10.0",
+    "tsx": "^4.23.13",
     "typescript": "^5.9.3"
   },
   "bsb": {

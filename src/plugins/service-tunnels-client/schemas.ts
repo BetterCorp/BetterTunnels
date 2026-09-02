@@ -86,3 +86,19 @@ export const AuthStatusResponseSchema = av.object({
   bpUserEmail: av.optional(av.string()),
   message: av.optional(av.string())
 });
+
+export const ClientProfileUpdateSchema = av.object({
+  defaultValidation: av.optional(av.enum_(["cookie", "ip", "none"])),
+  defaultTunnelTtlHours: av.optional(av.int().min(1).max(168))
+});
+
+export const ClientProfileResponseSchema = av.object({
+  package: av.enum_(["authed", "junior", "senior"]),
+  defaultValidation: av.enum_(["cookie", "ip", "none"]),
+  defaultTunnelTtlHours: av.number(),
+  effectiveValidation: av.enum_(["cookie", "ip", "none"]),
+  tunnelTtlHours: av.optional(av.number()),
+  maxTunnelTtlHours: av.optional(av.number()),
+  unlimitedTunnelLifetime: av.bool(),
+  stableSubdomains: av.bool()
+});

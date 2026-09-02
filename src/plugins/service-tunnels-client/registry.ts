@@ -7,9 +7,9 @@ export interface ActiveTunnel {
   targetHost: string;
   targetPort: number;
   authenticated: boolean;
-  expiresAt: Date;
+  expiresAt?: Date;
   ws: WebSocket;
-  expiryTimer: NodeJS.Timeout;
+  expiryTimer?: NodeJS.Timeout;
   pending: Map<string, PendingRequest>;
   sessionObs: Observable;
 }
@@ -58,6 +58,6 @@ export class TunnelRegistry {
   }
 }
 
-export function tunnelStatusAfterDisconnect(expiresAt: Date, now = new Date()): "expired" | "disconnected" {
-  return expiresAt <= now ? "expired" : "disconnected";
+export function tunnelStatusAfterDisconnect(expiresAt: Date | undefined, now = new Date()): "expired" | "disconnected" {
+  return expiresAt && expiresAt <= now ? "expired" : "disconnected";
 }

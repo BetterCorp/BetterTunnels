@@ -25,7 +25,7 @@ const TunnelRowSchema = av.object({
   status: av.string(),
   ownerServerId: av.optional(av.string()),
   createdAt: av.string(),
-  expiresAt: av.string(),
+  expiresAt: av.optional(av.string()),
   requests: av.number(),
   bytesIn: av.number(),
   bytesOut: av.number()
@@ -58,7 +58,7 @@ export default createHandler(
         status: row.status,
         ownerServerId: row.ownerServerId ?? undefined,
         createdAt: row.createdAt.toISOString(),
-        expiresAt: row.expiresAt.toISOString(),
+        expiresAt: row.expiresAt?.toISOString(),
         requests: row.usage?.requests ?? 0,
         bytesIn: Number(row.usage?.bytesIn ?? 0n),
         bytesOut: Number(row.usage?.bytesOut ?? 0n)

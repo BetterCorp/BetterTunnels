@@ -43,7 +43,8 @@ go build -o ..\dist\btunnel.exe .
 
 - Default domain: `tunnels.betterportal.dev`.
 - Anonymous configured prefixes are ignored.
-- Authenticated prefix handling is designed but auth is not in the first runtime slice.
+- `btunnel profile` shows account defaults; `btunnel profile set validation cookie|ip|none` and `btunnel profile set ttl 1..168` update them across CLI devices.
+- Authed accounts keep 24-hour IP/port URLs, junior accounts get stable short URLs and up to seven days, and senior accounts get stable unvalidated tunnels without expiry.
 - The H3/WS runtime is owned by the `service-tunnels-proxy` BSB plugin.
 - The release CLI lives in `cli/` and builds to single-file Go binaries for Windows, Linux, and macOS.
 

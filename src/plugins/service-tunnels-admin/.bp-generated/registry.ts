@@ -5,17 +5,27 @@ import * as betterTunnelsCliAuthVerifyBootstrap5PageGET from "../bp-routes/cli-a
 import * as betterTunnelsDashboardRoute from "../bp-routes/dashboard/index.js";
 import * as betterTunnelsDashboardGETRoute from "../bp-routes/dashboard/GET.js";
 import * as betterTunnelsDashboardBootstrap5PageGET from "../bp-routes/dashboard/_renderer.bootstrap5/GET.js";
-import * as betterTunnelsDashboardBootstrap5BodyLiveGET from "../bp-routes/dashboard/_renderer.bootstrap5/_body.live.GET.js";
+import * as betterTunnelsDashboardBootstrap5LiveGET from "../bp-routes/dashboard/_renderer.bootstrap5/live.GET.js";
 import * as betterTunnelsDownloadsRoute from "../bp-routes/downloads/index.js";
 import * as betterTunnelsDownloadsGETRoute from "../bp-routes/downloads/GET.js";
 import * as betterTunnelsDownloadsBootstrap5PageGET from "../bp-routes/downloads/_renderer.bootstrap5/GET.js";
 import * as betterTunnelsLandingRoute from "../bp-routes/landing/index.js";
 import * as betterTunnelsLandingGETRoute from "../bp-routes/landing/GET.js";
 import * as betterTunnelsLandingBootstrap5PageGET from "../bp-routes/landing/_renderer.bootstrap5/GET.js";
+import * as betterTunnelsProfileRoute from "../bp-routes/profile/index.js";
+import * as betterTunnelsProfileGETRoute from "../bp-routes/profile/GET.js";
+import * as betterTunnelsProfilePOSTRoute from "../bp-routes/profile/POST.js";
+import * as betterTunnelsProfileBootstrap5PageGET from "../bp-routes/profile/_renderer.bootstrap5/GET.js";
+import * as betterTunnelsProfileBootstrap5PagePOST from "../bp-routes/profile/_renderer.bootstrap5/POST.js";
 import * as betterTunnelsTunnelsRoute from "../bp-routes/tunnels/index.js";
 import * as betterTunnelsTunnelsGETRoute from "../bp-routes/tunnels/GET.js";
 import * as betterTunnelsTunnelsBootstrap5PageGET from "../bp-routes/tunnels/_renderer.bootstrap5/GET.js";
-import type { BetterPortalRegistry, SseRendererFor, StreamRendererSetFor, ViewRendererFor } from "@betterportal/framework";
+import * as betterTunnelsUsersRoute from "../bp-routes/users/index.js";
+import * as betterTunnelsUsersGETRoute from "../bp-routes/users/GET.js";
+import * as betterTunnelsUsersPOSTRoute from "../bp-routes/users/POST.js";
+import * as betterTunnelsUsersBootstrap5PageGET from "../bp-routes/users/_renderer.bootstrap5/GET.js";
+import * as betterTunnelsUsersBootstrap5PagePOST from "../bp-routes/users/_renderer.bootstrap5/POST.js";
+import type { BetterPortalRegistry, ViewRendererFor } from "@betterportal/framework";
 
 export const registry = {
   routes: [
@@ -55,8 +65,8 @@ export const registry = {
       renderers: {
         "bootstrap5": {
           pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsDashboardBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsDashboardGETRoute.default>) }],
-          components: [],
-          fragments: [{ rendererId: "body.live", type: "fragment", method: "GET", fragmentLocation: "body", fragmentId: "live", render: (betterTunnelsDashboardBootstrap5BodyLiveGET.render satisfies ViewRendererFor<typeof betterTunnelsDashboardGETRoute.default>) }]
+          components: [{ rendererId: "live", type: "component", method: "GET", render: (betterTunnelsDashboardBootstrap5LiveGET.render satisfies ViewRendererFor<typeof betterTunnelsDashboardGETRoute.default>) }],
+          fragments: []
         }
       }
     },
@@ -101,6 +111,29 @@ export const registry = {
       }
     },
     {
+      viewId: "better-tunnels.profile",
+      path: "/profile",
+      methods: ["GET","POST"],
+      paramNames: [],
+      schemas: {},
+      methodRoutes: { GET: { method: "GET", operationId: betterTunnelsProfileGETRoute.operationId, title: betterTunnelsProfileGETRoute.title, description: betterTunnelsProfileGETRoute.description, schemas: {
+        response: betterTunnelsProfileGETRoute.ResponseSchema
+      }, handler: betterTunnelsProfileGETRoute.default, auth: betterTunnelsProfileGETRoute.auth, cacheHints: betterTunnelsProfileGETRoute.cacheHints, demoScenarios: [] }, POST: { method: "POST", operationId: betterTunnelsProfilePOSTRoute.operationId, title: betterTunnelsProfilePOSTRoute.title, description: betterTunnelsProfilePOSTRoute.description, schemas: {
+        response: betterTunnelsProfilePOSTRoute.ResponseSchema,
+        request: betterTunnelsProfilePOSTRoute.RequestSchema
+      }, handler: betterTunnelsProfilePOSTRoute.default, auth: betterTunnelsProfilePOSTRoute.auth, cacheHints: betterTunnelsProfilePOSTRoute.cacheHints, demoScenarios: [] } },
+      handlers: { GET: betterTunnelsProfileGETRoute.default, POST: betterTunnelsProfilePOSTRoute.default },
+      title: betterTunnelsProfileRoute.title,
+      description: betterTunnelsProfileRoute.description,
+      renderers: {
+        "bootstrap5": {
+          pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsProfileBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsProfileGETRoute.default>) }, { rendererId: "default", type: "page", method: "POST", render: (betterTunnelsProfileBootstrap5PagePOST.render satisfies ViewRendererFor<typeof betterTunnelsProfilePOSTRoute.default>) }],
+          components: [],
+          fragments: []
+        }
+      }
+    },
+    {
       viewId: "better-tunnels.tunnels",
       path: "/tunnels",
       methods: ["GET"],
@@ -115,6 +148,29 @@ export const registry = {
       renderers: {
         "bootstrap5": {
           pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsTunnelsBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsTunnelsGETRoute.default>) }],
+          components: [],
+          fragments: []
+        }
+      }
+    },
+    {
+      viewId: "better-tunnels.users",
+      path: "/users",
+      methods: ["GET","POST"],
+      paramNames: [],
+      schemas: {},
+      methodRoutes: { GET: { method: "GET", operationId: betterTunnelsUsersGETRoute.operationId, title: betterTunnelsUsersGETRoute.title, description: betterTunnelsUsersGETRoute.description, schemas: {
+        response: betterTunnelsUsersGETRoute.ResponseSchema
+      }, handler: betterTunnelsUsersGETRoute.default, auth: betterTunnelsUsersGETRoute.auth, cacheHints: betterTunnelsUsersGETRoute.cacheHints, demoScenarios: [] }, POST: { method: "POST", operationId: betterTunnelsUsersPOSTRoute.operationId, title: betterTunnelsUsersPOSTRoute.title, description: betterTunnelsUsersPOSTRoute.description, schemas: {
+        response: betterTunnelsUsersPOSTRoute.ResponseSchema,
+        request: betterTunnelsUsersPOSTRoute.RequestSchema
+      }, handler: betterTunnelsUsersPOSTRoute.default, auth: betterTunnelsUsersPOSTRoute.auth, cacheHints: betterTunnelsUsersPOSTRoute.cacheHints, demoScenarios: [] } },
+      handlers: { GET: betterTunnelsUsersGETRoute.default, POST: betterTunnelsUsersPOSTRoute.default },
+      title: betterTunnelsUsersRoute.title,
+      description: betterTunnelsUsersRoute.description,
+      renderers: {
+        "bootstrap5": {
+          pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsUsersBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsUsersGETRoute.default>) }, { rendererId: "default", type: "page", method: "POST", render: (betterTunnelsUsersBootstrap5PagePOST.render satisfies ViewRendererFor<typeof betterTunnelsUsersPOSTRoute.default>) }],
           components: [],
           fragments: []
         }

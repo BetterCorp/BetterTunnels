@@ -67,12 +67,12 @@ export function renderDashboard(data: DashboardData): HtmlRenderable {
                     ) : <code>{tunnel.subdomain}</code>}
                   </td>
                   <td>{tunnel.target}</td>
-                  <td>{tunnel.validation === "ip" ? "IP validation" : "Cookie validation"}</td>
+                  <td>{tunnel.validation === "none" ? "None" : tunnel.validation === "ip" ? "IP validation" : "Cookie validation"}</td>
                   <td class="text-end">{String(tunnel.requests)}</td>
                   <td class="small text-body-secondary">{formatBytes(tunnel.bytesIn)} in / {formatBytes(tunnel.bytesOut)} out</td>
-                  <td class="small text-body-secondary">
-                    <time datetime={tunnel.expiresAt} {...{ "data-expires-at": tunnel.expiresAt }}>calculating...</time>
-                  </td>
+                  <td class="small text-body-secondary">{tunnel.expiresAt
+                    ? <time datetime={tunnel.expiresAt} {...{ "data-expires-at": tunnel.expiresAt }}>calculating...</time>
+                    : "Never"}</td>
                 </tr>
               ))}
             </tbody>
@@ -86,7 +86,7 @@ export function renderDashboard(data: DashboardData): HtmlRenderable {
 export function render(data: DashboardData, ctx: ViewRenderContext): HtmlRenderable {
   return (
     <div
-      hx-get={ctx.url.current({ component: "body.live" })}
+      hx-get={ctx.url.current({ component: "live" })}
       hx-trigger="every 5s"
       hx-swap="innerHTML"
     >

@@ -44,7 +44,7 @@ export function render(data: ResponseData): HtmlRenderable {
                   <td><span class={`badge ${tunnel.status === "active" ? "text-bg-success" : "text-bg-secondary"}`}>{tunnel.status}</span></td>
                   <td>{tunnel.authenticated ? "authenticated" : "anonymous"}</td>
                   <td class="text-end">{String(tunnel.requests)}</td>
-                  <td class="small text-body-secondary">{new Date(tunnel.expiresAt).toLocaleString()}</td>
+                  <td class="small text-body-secondary">{tunnel.expiresAt ? new Date(tunnel.expiresAt).toLocaleString() : "Never"}</td>
                 </tr>
               ))}
             </tbody>
