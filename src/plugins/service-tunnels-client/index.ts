@@ -243,7 +243,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
 
     this.app.get("/api/client/status", async (event) => {
       const token = bearerToken(event.req.headers);
-      const auth = await validateDeviceToken(token, proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
+      const auth = await validateDeviceToken(token, proxyClientIpFromHeaders(event.req.headers));
       if (!auth) return json({ status: "unauthenticated" }, 401);
       const policy = resolveTunnelPolicy(auth.account);
       return json({
@@ -267,12 +267,12 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     });
 
     this.app.get("/api/client/profile", async (event) => {
-      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
+      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers));
       return auth ? json(ClientProfileResponseSchema.parse(accountProfile(auth.account))) : json({ error: "authentication_required" }, 401);
     });
 
     this.app.patch("/api/client/profile", async (event) => {
-      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers), event.req.headers.get("user-agent") ?? "");
+      const auth = await validateDeviceToken(bearerToken(event.req.headers), proxyClientIpFromHeaders(event.req.headers));
       if (!auth) return json({ error: "authentication_required" }, 401);
       const input = ClientProfileUpdateSchema.parse(await safeJson(event.req));
       if (input.defaultValidation === "none" && auth.account.package !== "senior") {
@@ -485,7 +485,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     }
 
     const authContext = input.authenticated
-      ? await validateDeviceToken(input.token, clientIp, Array.isArray(userAgent) ? userAgent.join(" ") : userAgent)
+      ? await validateDeviceToken(input.token, clientIp)
       : undefined;
     if (input.authenticated && !authContext) {
       ws.close(1008, "reauth required");
@@ -856,7 +856,7 @@ export function buildAuthUrl(base: string, path: string, browserKey: string): st
   return url.toString();
 }
 
-async function validateDeviceToken(token: string | undefined, clientIp: string, userAgent: string): Promise<{ account: AccountSettings; tenantId: string; bpUserSubject: string; expiresAt: Date } | undefined> {
+async function validateDeviceToken(token: string | undefined, clientIp: string): Promise<{ account: AccountSettings; tenantId: string; bpUserSubject: string; expiresAt: Date } | undefined> {
   if (!token) return undefined;
   const ipRange = normalizeIpRange(clientIp);
   if (!ipRange) return undefined;
@@ -865,8 +865,6 @@ async function validateDeviceToken(token: string | undefined, clientIp: string, 
     where: { tokenHash: hashSecret(token) }
   });
   if (!row || row.revokedAt || row.expiresAt <= new Date()) return undefined;
-  if (row.userAgentHash && row.userAgentHash !== hashSecret(userAgent)) return undefined;
-
   const now = new Date();
   const ipRangeHash = hashSecret(ipRange.cidr);
   const tokenRangeMatches = row.ipFamily === ipRange.family && row.ipRangeHash === ipRangeHash;

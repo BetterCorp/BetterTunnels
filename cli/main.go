@@ -1279,7 +1279,7 @@ func help() {
 	fmt.Println("Authentication:")
 	fmt.Println("  `login` stores a device token in the OS BetterTunnels config directory.")
 	fmt.Println("  The server validates the token on every authenticated tunnel connection")
-	fmt.Println("  for expiry, revocation, client IP range, and user-agent binding.")
+	fmt.Println("  for expiry, revocation, and client IP range.")
 	fmt.Println("  Tunnel commands start browser login automatically when authentication needs refreshing.")
 	fmt.Println("  Re-auth trusts the hashed IPv4 /24 or IPv6 /64 range for one year since last use.")
 	fmt.Println("  `status` validates the saved token without displaying its secret value.")
