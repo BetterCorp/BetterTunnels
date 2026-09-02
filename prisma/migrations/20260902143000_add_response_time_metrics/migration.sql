@@ -1,0 +1,3 @@
+ALTER TABLE "UsageCounter"
+  ADD COLUMN "responseTimeSamples" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "totalResponseTimeMs" BIGINT NOT NULL DEFAULT 0;

@@ -340,6 +340,7 @@ test("registers the dashboard with a Bootstrap 5 live component", () => {
     requests: 2,
     bytesIn: 3,
     bytesOut: 4,
+    averageResponseTimeMs: 125,
     tunnels: [{
       id: "t1",
       subdomain: "demo",
@@ -349,7 +350,8 @@ test("registers the dashboard with a Bootstrap 5 live component", () => {
       expiresAt: "2026-07-14T00:00:00.000Z",
       requests: 2,
       bytesIn: 3,
-      bytesOut: 4
+      bytesOut: 4,
+      averageResponseTimeMs: 125
     }]
   }, {
     url: { current: () => "/dashboard?_c=live" }
@@ -361,6 +363,9 @@ test("registers the dashboard with a Bootstrap 5 live component", () => {
   assert.match(html, /data-expires-at=/);
   assert.match(html, /setInterval\(window\.updateTunnelCountdowns, 1000\)/);
   assert.match(html, /Expires in/);
+  assert.match(html, /Average response/);
+  assert.match(html, /125 ms/);
+  assert.match(html, /card h-100 shadow-sm/);
 });
 
 test("uses unique descriptive view titles", () => {

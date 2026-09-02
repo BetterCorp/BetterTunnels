@@ -187,6 +187,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
     });
 
     this.app.use("/**", async (event) => {
+      const startedAt = Date.now();
       const url = publicRequestUrl(event, this.config.domain);
       const clientIp = proxyClientIp(event.req.headers) ?? "unknown";
       const userAgent = event.req.headers.get("user-agent") ?? "";
@@ -205,7 +206,6 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         "server.address": url.hostname,
         "client.address": clientIp
       });
-      const startedAt = Date.now();
       const publicRequestId = randomUUID();
       let bytesIn = 0;
       let bytesOut = 0;
@@ -331,7 +331,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       } finally {
         const tunnelId = validation.tunnelId;
         if (tunnelId && !usageDeferred) {
-          void recordUsage(tunnelId, bytesIn, bytesOut).catch((error) => {
+          void recordUsage(tunnelId, bytesIn, bytesOut, Date.now() - startedAt).catch((error) => {
             obs.log.warn("WEB REQUEST usage update failed tunnel={tunnelId}: {message}", {
               tunnelId,
               message: error instanceof Error ? error.message : String(error)
@@ -392,7 +392,7 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
       if (completion) this.sendProxyMetrics(pending.requestObs, pending.hostname, completion, durationMs);
     }
 
-    this.recordPublicUsage(pending);
+    this.recordPublicUsage(pending, durationMs);
   }
 
   private cancelPublicResponse(publicRequestId: string, closeStream = false): void {
@@ -407,14 +407,15 @@ export class Plugin extends BSBService<InstanceType<typeof Config>, typeof Event
         requestId: pending.requestId
       });
     }
-    pending.requestObs.end({ status: "cancelled", "duration.ms": Date.now() - pending.startedAt });
-    this.recordPublicUsage(pending);
+    const durationMs = Date.now() - pending.startedAt;
+    pending.requestObs.end({ status: "cancelled", "duration.ms": durationMs });
+    this.recordPublicUsage(pending, durationMs);
   }
 
-  private recordPublicUsage(pending: PublicResponse): void {
+  private recordPublicUsage(pending: PublicResponse, responseTimeMs: number): void {
     const tunnelId = pending.tunnelId;
     if (!tunnelId) return;
-    void recordUsage(tunnelId, pending.bytesIn, pending.bytesOut).catch((error) => {
+    void recordUsage(tunnelId, pending.bytesIn, pending.bytesOut, responseTimeMs).catch((error) => {
       pending.requestObs.log.warn("WEB REQUEST usage update failed tunnel={tunnelId}: {message}", {
         tunnelId,
         message: error instanceof Error ? error.message : String(error)
@@ -511,14 +512,23 @@ async function visitorValidation(hostname: string, clientIp: string, userAgent: 
   };
 }
 
-async function recordUsage(tunnelId: string, bytesIn: number, bytesOut: number): Promise<void> {
+async function recordUsage(tunnelId: string, bytesIn: number, bytesOut: number, responseTimeMs: number): Promise<void> {
   await prisma.usageCounter.upsert({
     where: { tunnelId },
-    create: { tunnelId, requests: 1, bytesIn: BigInt(bytesIn), bytesOut: BigInt(bytesOut) },
+    create: {
+      tunnelId,
+      requests: 1,
+      bytesIn: BigInt(bytesIn),
+      bytesOut: BigInt(bytesOut),
+      responseTimeSamples: 1,
+      totalResponseTimeMs: BigInt(responseTimeMs)
+    },
     update: {
       requests: { increment: 1 },
       bytesIn: { increment: BigInt(bytesIn) },
-      bytesOut: { increment: BigInt(bytesOut) }
+      bytesOut: { increment: BigInt(bytesOut) },
+      responseTimeSamples: { increment: 1 },
+      totalResponseTimeMs: { increment: BigInt(responseTimeMs) }
     }
   });
 }

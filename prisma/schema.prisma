@@ -71,12 +71,14 @@ model VisitorValidation {
 }
 
 model UsageCounter {
-  tunnelId      String   @id
-  requests      Int      @default(0)
-  bytesIn       BigInt   @default(0)
-  bytesOut      BigInt   @default(0)
-  updatedAt     DateTime @updatedAt
-  tunnel        Tunnel   @relation(fields: [tunnelId], references: [id])
+  tunnelId            String   @id
+  requests            Int      @default(0)
+  bytesIn             BigInt   @default(0)
+  bytesOut            BigInt   @default(0)
+  responseTimeSamples Int      @default(0)
+  totalResponseTimeMs BigInt   @default(0)
+  updatedAt           DateTime @updatedAt
+  tunnel              Tunnel   @relation(fields: [tunnelId], references: [id])
 }
 
 model AuditEvent {

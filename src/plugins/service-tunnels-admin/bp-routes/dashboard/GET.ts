@@ -27,7 +27,8 @@ const TunnelSchema = av.object({
   expiresAt: av.optional(av.string()),
   requests: av.number(),
   bytesIn: av.number(),
-  bytesOut: av.number()
+  bytesOut: av.number(),
+  averageResponseTimeMs: av.optional(av.number())
 });
 
 export const DashboardSchema = av.object({
@@ -35,6 +36,7 @@ export const DashboardSchema = av.object({
   requests: av.number(),
   bytesIn: av.number(),
   bytesOut: av.number(),
+  averageResponseTimeMs: av.optional(av.number()),
   tunnels: av.array(TunnelSchema)
 });
 export type DashboardData = Infer<typeof DashboardSchema>;
@@ -52,11 +54,15 @@ export async function loadDashboard(): Promise<DashboardData> {
     prisma.usageCounter.findMany()
   ]);
 
+  const responseTimeSamples = usageRows.reduce((sum, row) => sum + row.responseTimeSamples, 0);
+  const totalResponseTimeMs = usageRows.reduce((sum, row) => sum + Number(row.totalResponseTimeMs), 0);
+
   return {
     activeTunnels: tunnels.length,
     requests: usageRows.reduce((sum, row) => sum + row.requests, 0),
     bytesIn: usageRows.reduce((sum, row) => sum + Number(row.bytesIn), 0),
     bytesOut: usageRows.reduce((sum, row) => sum + Number(row.bytesOut), 0),
+    averageResponseTimeMs: responseTimeSamples ? totalResponseTimeMs / responseTimeSamples : undefined,
     tunnels: tunnels.map((tunnel) => ({
       id: tunnel.id,
       subdomain: tunnel.subdomain,
@@ -66,7 +72,10 @@ export async function loadDashboard(): Promise<DashboardData> {
       expiresAt: tunnel.expiresAt?.toISOString(),
       requests: tunnel.usage?.requests ?? 0,
       bytesIn: Number(tunnel.usage?.bytesIn ?? 0n),
-      bytesOut: Number(tunnel.usage?.bytesOut ?? 0n)
+      bytesOut: Number(tunnel.usage?.bytesOut ?? 0n),
+      averageResponseTimeMs: tunnel.usage?.responseTimeSamples
+        ? Number(tunnel.usage.totalResponseTimeMs) / tunnel.usage.responseTimeSamples
+        : undefined
     }))
   };
 }
