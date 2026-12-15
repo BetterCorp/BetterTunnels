@@ -6,7 +6,8 @@ import {
 } from "@bsb/base";
 import * as av from "anyvali";
 import type { ConfigSchemaDescriptor } from "@betterportal/framework";
-import { BetterPortalConfigSchema, BPService, type BPServiceDefinition } from "@betterportal/plugin-bsb";
+import { BPService, type BPServiceDefinition } from "@betterportal/plugin-bsb";
+import { BetterPortalConfigSchema } from "./betterportal-config.js";
 import { initializePrisma } from "../../prisma.js";
 
 const PluginConfigSchema = av.object({

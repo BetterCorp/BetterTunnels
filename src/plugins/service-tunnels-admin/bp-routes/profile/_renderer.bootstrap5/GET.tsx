@@ -4,7 +4,7 @@ import type { ResponseData } from "../GET.js";
 import { viewId } from "../index.js";
 
 export function render(data: ResponseData, ctx: ViewRenderContext): HtmlRenderable {
-  const action = ctx.url.route(viewId) ?? "";
+  const action = ctx.route({ viewId, method: "POST" })?.viewPath ?? "";
   return (
     <section class="container-fluid px-0">
       {data.message ? <div class="alert alert-info" role="status">{data.message}</div> : null}

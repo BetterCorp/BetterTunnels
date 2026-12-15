@@ -115,7 +115,7 @@ export function renderDashboard(data: DashboardData): HtmlRenderable {
 export function render(data: DashboardData, ctx: ViewRenderContext): HtmlRenderable {
   return (
     <div
-      hx-get={ctx.url.current({ component: "live" })}
+      hx-get={ctx.route({ component: "live" })?.viewPath}
       hx-trigger="every 5s"
       hx-swap="innerHTML"
     >

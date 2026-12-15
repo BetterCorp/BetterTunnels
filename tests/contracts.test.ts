@@ -11,6 +11,8 @@ import { hashSecret, normalizeIpRange, verifySecret } from "../src/auth.js";
 import { createVerificationFlow } from "../src/plugins/service-tunnels-proxy/verification.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
 import { render as renderDashboard } from "../src/plugins/service-tunnels-admin/bp-routes/dashboard/_renderer.bootstrap5/GET.js";
+import { render as renderProfile } from "../src/plugins/service-tunnels-admin/bp-routes/profile/_renderer.bootstrap5/GET.js";
+import { render as renderUsers } from "../src/plugins/service-tunnels-admin/bp-routes/users/_renderer.bootstrap5/GET.js";
 import { RequestSchema as ProfileUpdateSchema } from "../src/plugins/service-tunnels-admin/bp-routes/profile/POST.js";
 
 test("normalizes tunnel hostnames", () => {
@@ -354,7 +356,7 @@ test("registers the dashboard with a Bootstrap 5 live component", () => {
       averageResponseTimeMs: 125
     }]
   }, {
-    url: { current: () => "/dashboard?_c=live" }
+    route: (input: { component: string }) => ({ viewPath: `/dashboard?_c=${input.component}` })
   } as never));
   assert.match(html, /hx-get="\/dashboard\?_c=live"/);
   assert.match(html, /hx-trigger="every 5s"/);
@@ -380,4 +382,23 @@ test("uses unique descriptive view titles", () => {
     "/tunnels": "Tunnel Sessions",
     "/users": "Tunnel Users"
   });
+});
+
+test("profile and user forms post to the resolved BetterPortal view paths", () => {
+  const context = {
+    route: ({ viewId, method }: { viewId: string; method: string }) => {
+      assert.equal(method, "POST");
+      return { viewPath: `/views/${viewId}` };
+    }
+  } as never;
+  const defaults = { package: "authed", defaultValidation: "cookie", defaultTunnelTtlHours: 24 } as const;
+  const profile = renderProfile({
+    ...defaults, effectiveValidation: "cookie", tunnelTtlHours: 24,
+    unlimitedTunnelLifetime: false, stableSubdomains: false
+  }, context);
+  const users = renderUsers({
+    users: [{ ...defaults, id: "1", subject: "user", updatedAt: "2026-01-01T00:00:00Z" }]
+  }, context);
+  assert.match(String(profile), /hx-post="\/views\/better-tunnels\.profile"/);
+  assert.match(String(users), /hx-post="\/views\/better-tunnels\.users"/);
 });

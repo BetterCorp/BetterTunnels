@@ -4,7 +4,7 @@ import type { ResponseData } from "../GET.js";
 import { viewId } from "../index.js";
 
 export function render(data: ResponseData, ctx: ViewRenderContext): HtmlRenderable {
-  const action = ctx.url.route(viewId) ?? "";
+  const action = ctx.route({ viewId, method: "POST" })?.viewPath ?? "";
   return (
     <section class="container-fluid px-0">
       <p class="text-body-secondary">Package changes are picked up when each tunnel connects or reconnects.</p>
