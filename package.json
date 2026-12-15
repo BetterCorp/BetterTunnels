@@ -40,10 +40,10 @@
   "dependencies": {
     "@betterportal/framework": "^11.0.24",
     "@betterportal/plugin-bsb": "^11.0.24",
-    "@bsb/base": "^9.7.9",
+    "@bsb/base": "9.7.7",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "anyvali": "^1.2.0",
+    "anyvali": "1.1.7",
     "dotenv": "^18.0.10",
     "h3": "^2.1.1",
     "jsx-htmx": "^4.0.101",
