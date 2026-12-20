@@ -376,6 +376,8 @@ test("uses unique descriptive view titles", () => {
   assert.deepEqual(Object.fromEntries(registry.routes.map((route) => [route.path, route.title])), {
     "/cli-auth/verify": "CLI Authentication",
     "/dashboard": "Tunnel Dashboard",
+    "/docs": "Documentation",
+    "/docs/:topic": "BetterTunnels Guide",
     "/downloads": "CLI Downloads",
     "/landing": "Development Tunnels",
     "/profile": "Tunnel Profile",

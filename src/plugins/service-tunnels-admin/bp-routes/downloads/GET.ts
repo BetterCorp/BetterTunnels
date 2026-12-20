@@ -1,3 +1,4 @@
+import { downloads } from "../../site/guides.js";
 import * as av from "anyvali";
 import type { Infer } from "anyvali";
 import { createHandler, type ApiAuthRequirement, type CacheHints } from "@betterportal/framework";
@@ -32,20 +33,10 @@ export default createHandler(
     const brand = await loadBrandAssets();
 
     return {
-      latestTag: "v0.1.0",
+      latestTag: "latest",
       logoUrl: brand.logoUrl,
-      examples: [
-        "better-tunnels tunnel --port 3100",
-        "better-tunnels tunnel --host 127.0.0.1 --port 3100",
-        "better-tunnels tunnel --config .bettertunnel"
-      ],
-      downloads: [
-        { os: "Windows", arch: "amd64", artifact: "better-tunnels-windows-amd64.exe" },
-        { os: "Linux", arch: "amd64", artifact: "better-tunnels-linux-amd64" },
-        { os: "Linux", arch: "arm64", artifact: "better-tunnels-linux-arm64" },
-        { os: "macOS", arch: "amd64", artifact: "better-tunnels-darwin-amd64" },
-        { os: "macOS", arch: "arm64", artifact: "better-tunnels-darwin-arm64" }
-      ]
+      examples: ["btunnel http 3000", "btunnel host ./dist", "btunnel up"],
+      downloads
     };
   }
 );

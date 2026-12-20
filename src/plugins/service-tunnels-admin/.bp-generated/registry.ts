@@ -6,6 +6,12 @@ import * as betterTunnelsDashboardRoute from "../bp-routes/dashboard/index.js";
 import * as betterTunnelsDashboardGETRoute from "../bp-routes/dashboard/GET.js";
 import * as betterTunnelsDashboardBootstrap5PageGET from "../bp-routes/dashboard/_renderer.bootstrap5/GET.js";
 import * as betterTunnelsDashboardBootstrap5LiveGET from "../bp-routes/dashboard/_renderer.bootstrap5/live.GET.js";
+import * as betterTunnelsDocsRoute from "../bp-routes/docs/index.js";
+import * as betterTunnelsDocsGETRoute from "../bp-routes/docs/GET.js";
+import * as betterTunnelsDocsBootstrap5PageGET from "../bp-routes/docs/_renderer.bootstrap5/GET.js";
+import * as betterTunnelsGuideRoute from "../bp-routes/docs/[topic]/index.js";
+import * as betterTunnelsGuideGETRoute from "../bp-routes/docs/[topic]/GET.js";
+import * as betterTunnelsGuideBootstrap5PageGET from "../bp-routes/docs/[topic]/_renderer.bootstrap5/GET.js";
 import * as betterTunnelsDownloadsRoute from "../bp-routes/downloads/index.js";
 import * as betterTunnelsDownloadsGETRoute from "../bp-routes/downloads/GET.js";
 import * as betterTunnelsDownloadsBootstrap5PageGET from "../bp-routes/downloads/_renderer.bootstrap5/GET.js";
@@ -66,6 +72,49 @@ export const registry = {
         "bootstrap5": {
           pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsDashboardBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsDashboardGETRoute.default>) }],
           components: [{ rendererId: "live", type: "component", method: "GET", render: (betterTunnelsDashboardBootstrap5LiveGET.render satisfies ViewRendererFor<typeof betterTunnelsDashboardGETRoute.default>) }],
+          fragments: []
+        }
+      }
+    },
+    {
+      viewId: "better-tunnels.docs",
+      path: "/docs",
+      methods: ["GET"],
+      paramNames: [],
+      schemas: {},
+      methodRoutes: { GET: { method: "GET", operationId: betterTunnelsDocsGETRoute.operationId, title: betterTunnelsDocsGETRoute.title, description: betterTunnelsDocsGETRoute.description, schemas: {
+        response: betterTunnelsDocsGETRoute.ResponseSchema
+      }, handler: betterTunnelsDocsGETRoute.default, auth: betterTunnelsDocsGETRoute.auth, cacheHints: betterTunnelsDocsGETRoute.cacheHints, demoScenarios: [] } },
+      handlers: { GET: betterTunnelsDocsGETRoute.default },
+      title: betterTunnelsDocsRoute.title,
+      description: betterTunnelsDocsRoute.description,
+      renderers: {
+        "bootstrap5": {
+          pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsDocsBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsDocsGETRoute.default>) }],
+          components: [],
+          fragments: []
+        }
+      }
+    },
+    {
+      viewId: "better-tunnels.guide",
+      path: "/docs/:topic",
+      methods: ["GET"],
+      paramNames: ["topic"],
+      schemas: {
+        params: betterTunnelsGuideRoute.ParamsSchema
+      },
+      methodRoutes: { GET: { method: "GET", operationId: betterTunnelsGuideGETRoute.operationId, title: betterTunnelsGuideGETRoute.title, description: betterTunnelsGuideGETRoute.description, schemas: {
+        params: betterTunnelsGuideRoute.ParamsSchema,
+        response: betterTunnelsGuideGETRoute.ResponseSchema
+      }, handler: betterTunnelsGuideGETRoute.default, auth: betterTunnelsGuideGETRoute.auth, cacheHints: betterTunnelsGuideGETRoute.cacheHints, demoScenarios: [] } },
+      handlers: { GET: betterTunnelsGuideGETRoute.default },
+      title: betterTunnelsGuideRoute.title,
+      description: betterTunnelsGuideRoute.description,
+      renderers: {
+        "bootstrap5": {
+          pages: [{ rendererId: "default", type: "page", method: "GET", render: (betterTunnelsGuideBootstrap5PageGET.render satisfies ViewRendererFor<typeof betterTunnelsGuideGETRoute.default>) }],
+          components: [],
           fragments: []
         }
       }

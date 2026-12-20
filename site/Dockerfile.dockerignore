@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!scripts/site.ts
+!src/plugins/service-tunnels-admin/site/**
+!src/plugins/service-tunnels-admin/assets/site.css
+!logos/favicon/favicon.svg
+!logos/favicon/apple-touch-icon.png
+!logos/png/bettertunnels-square-light-1024x1024.png
+!site/inter.woff2
+!site/Inter-LICENSE.txt
+!site/Caddyfile

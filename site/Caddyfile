@@ -1,0 +1,24 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	@preview not host tunnels.betterportal.cloud
+	header @preview X-Robots-Tag "noindex, nofollow"
+
+	@alias path_regexp alias ^(/.+?)/(index\.html)?$
+	redir @alias https://tunnels.betterportal.cloud{re.alias.1} 308
+	redir /index.html / 308
+	try_files {path}/index.html {path}
+	file_server {
+		disable_canonical_uris
+	}
+}

@@ -2,6 +2,22 @@
 
 HTTP/HTTPS development tunnels using BSB, H3, AnyVali, websocket clients, Prisma, and PostgreSQL 18.
 
+## Website and documentation
+
+Run `npm ci` and `npm run site:preview` with Node.js 24 to view the public site at [localhost](http://127.0.0.1:4173/). Set `PORT` to change the preview port. It works without a database or a BetterPortal instance.
+
+Edit [the guides](src/plugins/service-tunnels-admin/site/guides.ts) and run `npm run site:build` to refresh the static output in `dist/site`. Restart the preview if you add or rename a page. Preview pages request no indexing and use the production canonical URLs.
+
+The same templates power BetterPortal. Mount the public GET views for `better-tunnels.landing`, `better-tunnels.downloads`, `better-tunnels.docs` and `better-tunnels.guide` together. The guide mount needs the `:topic` parameter, for example `/docs/:topic`. Dashboard and profile access still use the existing protected routes.
+
+### Website deployment
+
+[The public site](https://tunnels.betterportal.cloud/) runs separately from tunnel traffic and BetterPortal login. `npm run site:production` writes indexable pages, robots.txt and sitemap.xml to `dist/production`. Add guides to the shared list so navigation, search and the sitemap include them.
+
+Build with `docker build -f site/Dockerfile -t bettertunnels-site .` and start with `docker run --rm -p 127.0.0.1:8080:8080 bettertunnels-site`. Run `node scripts/check-site.mjs` to check the container with its production Host header. Use `--live` to check the public HTTPS site.
+
+The BetterTunnels site on Easy1 workflow tests website changes on pull requests. A passing website build on main triggers the website service using the encrypted `BTUNNELS_SITE_EASY1_DEPLOY_URL` secret. The workflow checks the live pages and assets against the tested container. Use the manual workflow on main to retry. To roll back, revert the affected site changes on main and verify that the new deployment passes. No CLI release tag is needed.
+
 ## Dev Setup
 
 ```powershell

@@ -21,6 +21,9 @@
     "access": "public"
   },
   "scripts": {
+    "site:build": "tsx scripts/site.ts",
+    "site:production": "tsx scripts/site.ts --production",
+    "site:preview": "tsx scripts/site.ts --serve",
     "build": "bsb-plugin-cli build",
     "typecheck": "tsc -p tsconfig.json",
     "dev": "bsb-plugin-cli dev",
