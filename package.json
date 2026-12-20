@@ -41,12 +41,12 @@
     "check": "npm run build && npm test"
   },
   "dependencies": {
-    "@betterportal/framework": "^11.0.24",
-    "@betterportal/plugin-bsb": "^11.0.24",
-    "@bsb/base": "9.7.7",
+    "@betterportal/framework": "11.0.25",
+    "@betterportal/plugin-bsb": "11.0.25",
+    "@bsb/base": "9.7.9",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "anyvali": "1.1.7",
+    "anyvali": "1.2.0",
     "dotenv": "^18.0.10",
     "h3": "^2.1.1",
     "jsx-htmx": "^4.0.101",
@@ -62,6 +62,14 @@
   },
   "bsb": {
     "orgId": "betterportal",
+    "schemaPackages": [
+      {
+        "package": "@betterportal/plugin-bsb",
+        "version": "11.0.25",
+        "sha256": "fc18c88dc22ba0b07f40b0be23a7fb4a103da07b46bbc2772eefc9e0bd4f4443",
+        "schemas": ["BetterPortalConfigSchema"]
+      }
+    ],
     "hooks": {
       "beforeSchemas": "prune-bsb-generated",
       "afterSchemas": "after-schemas",
