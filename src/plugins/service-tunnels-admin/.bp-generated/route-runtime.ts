@@ -9,6 +9,7 @@ import type { ServiceConfig } from "../index.js";
 // Export PluginFeature from the service plugin index to expose an explicit handler context surface.
 type PluginFeature = Record<never, never>;
 
+export { publicError } from "@betterportal/framework";
 export const createHandler = baseCreateHandler.forContext<PluginFeature, ServiceConfig>();
 export const createRawHandler = baseCreateRawHandler.forContext<PluginFeature, ServiceConfig>();
 export const createSse = baseCreateSse.forContext<PluginFeature, ServiceConfig>();
