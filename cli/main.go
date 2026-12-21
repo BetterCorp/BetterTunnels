@@ -527,6 +527,10 @@ func connectTunnel(ctx context.Context, wsURL, serverURL string, config tunnelCo
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
+	// A single request.start message includes the proxy's 2 MiB default body
+	// encoded as base64, plus up to 32 KiB of headers and JSON overhead.
+	conn.SetReadLimit(4 * 1024 * 1024)
+
 	writer := &wsWriter{conn: conn}
 	originSockets := map[string]*websocket.Conn{}
 	requests := map[string]requestLog{}

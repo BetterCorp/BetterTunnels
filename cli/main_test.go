@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 func TestLocalRequestStreamsBeforeOriginCompletes(t *testing.T) {
@@ -80,6 +83,81 @@ func TestLocalRequestStreamsBeforeOriginCompletes(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestTunnelLargePOSTKeepsConnection(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	body := bytes.Repeat([]byte{0, 1, 0xfe, 0xff}, 2*1024*1024/4)
+	requests := []struct {
+		method, path, header string
+		body                 []byte
+	}{
+		{"POST", "/64k", "", body[:64*1024]},
+		{"POST", "/2m", strings.Repeat("h", 31*1024), body},
+		{"GET", "/after", "", nil},
+	}
+	mux := http.NewServeMux()
+	for _, req := range requests {
+		mux.HandleFunc(req.method+" "+req.path, func(w http.ResponseWriter, r *http.Request) {
+			data, err := io.ReadAll(r.Body)
+			if err != nil || !bytes.Equal(data, req.body) || r.Header.Get("X-Test") != req.header {
+				t.Errorf("%s received %d body bytes and %d header bytes: %v", req.path, len(data), len(r.Header.Get("X-Test")), err)
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	origin := httptest.NewServer(mux)
+	defer origin.Close()
+
+	accepted := make(chan *websocket.Conn, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		accepted <- conn
+	}))
+	defer server.Close()
+
+	addr := origin.Listener.Addr().(*net.TCPAddr)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		connectTunnel(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), server.URL, tunnelConfig{Host: addr.IP.String(), Port: addr.Port})
+	}()
+	var conn *websocket.Conn
+	select {
+	case conn = <-accepted:
+	case <-done:
+		t.Fatal("tunnel exited before connecting")
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	defer conn.CloseNow()
+
+	for _, request := range requests {
+		req := frame{
+			Type: "request.start", RequestID: request.path, Method: request.method, Path: request.path,
+			Headers: map[string]string{"X-Test": request.header}, Body: base64.StdEncoding.EncodeToString(request.body),
+		}
+		if err := wsjson.Write(ctx, conn, req); err != nil {
+			t.Fatalf("sending %s: %v", req.Path, err)
+		}
+		for _, want := range []string{"response.start", "response.end"} {
+			var reply frame
+			if err := wsjson.Read(ctx, conn, &reply); err != nil {
+				t.Fatalf("%s waiting for %s: %v", req.Path, want, err)
+			}
+			if reply.RequestID != req.RequestID || reply.Type != want || (want == "response.start" && reply.Status != http.StatusNoContent) {
+				t.Fatalf("%s expected %s, got %+v", req.Path, want, reply)
+			}
+		}
+	}
+	_ = conn.Close(websocket.StatusNormalClosure, "")
+	<-done
 }
 
 func TestViteHMRWebSocketProtocol(t *testing.T) {
