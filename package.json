@@ -37,8 +37,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "publish:client": "bsb client publish",
-    "test": "node --import tsx --test tests/*.test.ts",
-    "check": "npm run build && npm test"
+    "test": "npm run build && node --import tsx --test tests/*.test.ts",
+    "check": "npm test"
   },
   "dependencies": {
     "@betterportal/framework": "12.0.0",

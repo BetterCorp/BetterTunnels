@@ -27,6 +27,8 @@ npm run prisma:generate
 npm run build
 ```
 
+Run `npm test` or `npm run check` after installing dependencies and setting `DATABASE_URL` in your environment or local `.env`. Both commands regenerate the Prisma client and BSB schemas before running the tests. A running database is unnecessary for these tests.
+
 Start PostgreSQL 18 with the included compose file when Docker is available:
 
 ```powershell
