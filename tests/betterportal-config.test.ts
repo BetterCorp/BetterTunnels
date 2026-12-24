@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { assertNoConfigOverrides, configOverridePaths } from "@bsb/base";
+import { importSchema } from "anyvali";
 import { buildBpSchema, buildManifestFromRegistry } from "@betterportal/framework";
 import { Plugin } from "../src/plugins/service-tunnels-admin/index.js";
+import { Config as ClientConfig } from "../src/plugins/service-tunnels-client/index.js";
+import { Config as ProxyConfig } from "../src/plugins/service-tunnels-proxy/index.js";
 import { registry } from "../src/plugins/service-tunnels-admin/.bp-generated/registry.js";
 
 test("admin accepts optional BetterPortal config and applies its defaults", () => {
@@ -14,6 +19,50 @@ test("admin accepts optional BetterPortal config and applies its defaults", () =
   assert.equal(config.betterportal?.maxJsonBodyBytes, 1048576);
   assert.equal(config.betterportal?.trustedProxyHeaders, false);
   assert.throws(() => schema.parse({ database, betterportal: { maxJsonBodyBytes: 0 } }));
+});
+
+function builtPlugin(name: string) {
+  return JSON.parse(readFileSync(new URL(`../lib/schemas/${name}.json`, import.meta.url), "utf8"));
+}
+
+test("only the three BetterPortal admin fields are eligible for preview overrides", () => {
+  const adminPaths = [
+    "betterportal.controlPlaneUrl",
+    "betterportal.previewConfigKey",
+    "betterportal.serviceApiKey"
+  ];
+  for (const [name, Config, expected] of [
+    ["service-tunnels-admin", Plugin.Config, adminPaths],
+    ["service-tunnels-client", ClientConfig, []],
+    ["service-tunnels-proxy", ProxyConfig, []]
+  ] as const) {
+    const source = new Config(".", ".", ".", name).validationSchema;
+    const { configSchema, events } = builtPlugin(name);
+    assert.deepEqual(configOverridePaths(source.export("extended")), expected, name);
+    assert.deepEqual(configOverridePaths(configSchema), expected, name);
+    assertNoConfigOverrides(events);
+  }
+});
+
+test("extracted admin config preserves validation and credential metadata", () => {
+  const { configSchema } = builtPlugin("service-tunnels-admin");
+  const source = new Plugin.Config(".", ".", ".", "service-tunnels-admin").validationSchema;
+  const extracted = importSchema(configSchema);
+  const database = { connectionString: "postgresql://localhost/test" };
+  const input = { database, betterportal: {} };
+  assert.deepEqual(extracted.parse(input), source.parse(input));
+  for (const key of ["previewConfigKey", "serviceApiKey"]) {
+    const metadata = configSchema.root.properties.betterportal.inner.properties[key].inner.metadata;
+    assert.equal(metadata.sensitive, true);
+    assert.equal(metadata.writeonly, true);
+  }
+  for (const schema of [source, extracted]) {
+    for (const key of ["previewConfigKey", "serviceApiKey", "controlPlaneUrl"]) {
+      for (const value of ["", 42, [], {}]) {
+        assert.throws(() => schema.parse({ database, betterportal: { [key]: value } }), key);
+      }
+    }
+  }
 });
 
 test("admin startup publishes metadata for every route", () => {

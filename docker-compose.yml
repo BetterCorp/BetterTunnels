@@ -17,7 +17,7 @@ services:
       - caddy-config:/config
 
   app:
-    image: ${BSB_IMAGE:-code.bettercorp.dev/bettercorp/service-base:node-9.7.9@sha256:4dea2ee6e5248570247bf66ea874dcccdb9b3889417bcc667f6d21a703bd6029}
+    image: ${BSB_IMAGE:-code.bettercorp.dev/bettercorp/service-base:node-9.9.0@sha256:a49713640c4b380b13d6c5ba4d98aa6d5af564ebe4cfd6fc3de0b49ff7f03565}
     depends_on:
       postgres:
         condition: service_healthy
@@ -38,7 +38,7 @@ services:
       - app-data:/data
 
   plugin-watcher:
-    image: ${BSB_IMAGE:-code.bettercorp.dev/bettercorp/service-base:node-9.7.9@sha256:4dea2ee6e5248570247bf66ea874dcccdb9b3889417bcc667f6d21a703bd6029}
+    image: ${BSB_IMAGE:-code.bettercorp.dev/bettercorp/service-base:node-9.9.0@sha256:a49713640c4b380b13d6c5ba4d98aa6d5af564ebe4cfd6fc3de0b49ff7f03565}
     environment:
       BSB_PLUGIN_DIRS: /mnt/plugins
       BSB_PLUGINS: ${BT_PACKAGE_SPEC:-@betterportal/tunnels@1.0}
