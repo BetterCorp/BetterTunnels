@@ -74,3 +74,34 @@ test("admin startup publishes metadata for every route", () => {
   assert.deepEqual(manifest.views.map(view => view.viewId), viewIds);
   assert.deepEqual(schema.routes.map(route => route.viewId), viewIds);
 });
+
+test("admin config strips unknown fields by default and rejects them in strict mode", () => {
+  const { configSchema } = builtPlugin("service-tunnels-admin");
+  const source = new Plugin.Config(".", ".", ".", "service-tunnels-admin").validationSchema;
+  const database = { connectionString: "postgresql://localhost/test" };
+  for (const schema of [source, importSchema(configSchema)]) {
+    const expected = schema.parse({ database, betterportal: {} });
+    for (const input of [
+      { database, betterportal: {}, extra: true },
+      { database, betterportal: { extra: true } },
+      { database: { ...database, extra: true }, betterportal: {} }
+    ]) {
+      assert.deepEqual(schema.parse(input), expected);
+      assert.throws(() => schema.parse(input, { unknownKeys: "reject" }));
+    }
+  }
+});
+
+test("the manifest keeps user administration read and update permissions separate", () => {
+  const manifest = buildManifestFromRegistry(registry, { version: "1.0.0" }, Plugin.getBPDefinition().manifest);
+  const users = manifest.views.find(view => view.viewId === "better-tunnels.users");
+  assert.ok(users);
+  for (const [method, permission] of [["GET", "read"], ["POST", "update"]]) {
+    const operation = users.operations.find(op => op.method === method);
+    assert.deepEqual(operation?.auth, {
+      required: true,
+      callers: ["user"],
+      permissions: [{ serviceId: "service.betterportal.tunnels", viewId: users.viewId, permissions: [permission] }]
+    });
+  }
+});

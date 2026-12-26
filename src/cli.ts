@@ -130,24 +130,27 @@ async function startTunnel(config: { host: string; port: number; prefix?: string
       setTimeout(connect, delay);
     });
 
+    function protocolError(message: string): void {
+      reconnect = false;
+      console.error(`Tunnel protocol error for ${config.host}:${config.port}: ${message}`);
+      ws.close(1002, "protocol error");
+    }
+
     ws.on("message", async (raw) => {
       let frame;
       try {
         frame = ClientFrameSchema.parse(JSON.parse(raw.toString()));
       } catch (error) {
-        reconnect = false;
-        console.error(`Tunnel protocol error for ${config.host}:${config.port}: ${error instanceof Error ? error.message : String(error)}`);
-        ws.close(1002, "protocol error");
-        return;
+        return protocolError(error instanceof Error ? error.message : String(error));
       }
 
       if (frame.type === "tunnel.ready") {
-        const ready = JSON.parse(raw.toString()) as { publicUrl: string; expiresAt: string; validation?: string };
+        if (!frame.publicUrl) return protocolError("Missing public URL");
         console.log("Tunnel active");
         console.log(`Local:  http://${config.host}:${config.port}`);
-        console.log(`Public: ${ready.publicUrl}`);
-        console.log(`TTL:    ${ready.expiresAt}`);
-        if (ready.validation) console.log(`Visitor auth: ${ready.validation}`);
+        console.log(`Public: ${frame.publicUrl}`);
+        console.log(`TTL:    ${frame.expiresAt ?? "unlimited"}`);
+        if (frame.validation) console.log(`Visitor auth: ${frame.validation}`);
         return;
       }
 
@@ -208,53 +211,49 @@ async function startTunnel(config: { host: string; port: number; prefix?: string
         originRequests.get(frame.requestId)?.abort();
         return;
       }
-      if (frame.type !== "request.start" || !frame.requestId) return;
+      if (frame.type !== "request.start") return;
+      const { requestId, method, path } = frame;
+      if (!requestId || !method || !path || !frame.headers) {
+        return protocolError("Incomplete request.start frame");
+      }
 
-      const request = JSON.parse(raw.toString()) as {
-        requestId: string;
-        method: string;
-        path: string;
-        headers: Record<string, string>;
-        body?: string;
-        webStartedAt?: number;
-      };
       const controller = new AbortController();
-      originRequests.set(request.requestId, controller);
+      originRequests.set(requestId, controller);
 
       try {
         const cliStartedAt = Date.now();
-        const headers = { ...request.headers };
+        const headers = { ...frame.headers };
         if (config.host_header) headers.host = config.host_header;
         const response = await localRequest(
           config.host,
           config.port,
-          request.method,
-          request.path,
+          method,
+          path,
           headers,
-          request.body,
+          frame.body,
           controller.signal,
           async (status, responseHeaders) => sendFrame(ws, {
             type: "response.start",
-            requestId: request.requestId,
+            requestId,
             status,
             headers: responseHeaders
           }),
           async (body) => sendFrame(ws, {
             type: "response.body",
-            requestId: request.requestId,
+            requestId,
             body
           })
         );
         const cliOverheadMs = Math.max(0, Date.now() - cliStartedAt - response.originMs);
-        requests.set(request.requestId, {
-          method: request.method,
-          path: request.path,
+        requests.set(requestId, {
+          method,
+          path,
           status: response.status,
           originMs: response.originMs
         });
         await sendFrame(ws, {
           type: "response.end",
-          requestId: request.requestId,
+          requestId,
           cliOverheadMs,
           originMs: response.originMs
         });
@@ -262,12 +261,12 @@ async function startTunnel(config: { host: string; port: number; prefix?: string
         if (!controller.signal.aborted) {
           await sendFrame(ws, {
             type: "error",
-            requestId: request.requestId,
+            requestId,
             message: error instanceof Error ? error.message : String(error)
           });
         }
       } finally {
-        originRequests.delete(request.requestId);
+        originRequests.delete(requestId);
       }
     });
   };
